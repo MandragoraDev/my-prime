@@ -31,6 +31,7 @@ import type { Profile, SyncedTableName, TableRowMap, UUID } from "@/types/db";
 /** Orden padre → hijo para respetar las FKs de Postgres. */
 export const SYNC_TABLES: readonly SyncedTableName[] = [
   "profiles",
+  "body_weights",
   "exercises",
   "side_quest_catalog",
   "workout_templates",
@@ -48,8 +49,9 @@ const NUMERIC_COLUMNS: Partial<Record<SyncedTableName, readonly string[]>> = {
   template_exercises: ["weight_increment"],
   workout_sessions: ["total_volume"],
   workout_sets: ["weight", "estimated_1rm"],
-  habits: ["target_value"],
+  habits: ["target_value", "quick_increments"],
   habit_logs: ["current_value"],
+  body_weights: ["weight_kg"],
 };
 
 const TIMESTAMP_COLUMNS = ["created_at", "updated_at", "deleted_at", "started_at", "finished_at", "completed_at"];
@@ -88,12 +90,22 @@ function normalizeRow<T extends SyncedTableName>(table: T, raw: Row): TableRowMa
   for (const column of NUMERIC_COLUMNS[table] ?? []) {
     const value = row[column];
     if (typeof value === "string") row[column] = Number(value);
+    else if (Array.isArray(value)) row[column] = value.map((v) => (typeof v === "string" ? Number(v) : v));
   }
   return row as unknown as TableRowMap[T];
 }
 
 function isNetworkFailure(status: number, message?: string): boolean {
   return status === 0 || /fetch|network|load failed/i.test(message ?? "");
+}
+
+/** La tabla aún no existe en Supabase (esquema sin actualizar tras añadir una tabla). */
+function isMissingTable(error: { code?: string } | null | undefined): boolean {
+  return error?.code === "PGRST205" || error?.code === "42P01";
+}
+
+function missingTableMessage(table: SyncedTableName): string {
+  return `Falta la tabla «${table}» en Supabase: vuelve a ejecutar supabase/schema.sql en el SQL Editor.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -174,7 +186,7 @@ async function pushTable(supabase: SupabaseClient, table: SyncedTableName, userI
       const rowError = await upsert(supabase, table, [row]);
       if (rowError) {
         outcome.rejected++;
-        outcome.lastError = `${table}: ${rowError.message}`;
+        outcome.lastError = isMissingTable(rowError) ? missingTableMessage(table) : `${table}: ${rowError.message}`;
         console.warn("[sync] Fila rechazada", table, row.id, rowError);
       } else {
         accepted.push(entry);
@@ -225,7 +237,8 @@ function quote(value: string): string {
   return `"${value.replaceAll('"', '\\"')}"`;
 }
 
-async function pullTable(supabase: SupabaseClient, table: SyncedTableName): Promise<number> {
+/** Filas aplicadas, o `null` si la tabla no existe en el servidor (se omite sin bloquear al resto). */
+async function pullTable(supabase: SupabaseClient, table: SyncedTableName): Promise<number | null> {
   let cursor = await readCursor(table);
   let applied = 0;
   let first = true;
@@ -249,6 +262,10 @@ async function pullTable(supabase: SupabaseClient, table: SyncedTableName): Prom
     const { data, error, status } = await query;
     if (error) {
       if (isNetworkFailure(status, error.message)) throw new NetworkError(error.message);
+      if (isMissingTable(error)) {
+        console.warn("[sync]", missingTableMessage(table));
+        return null;
+      }
       throw new Error(`${table}: ${error.message}`);
     }
     const rows = (data ?? []) as Row[];
@@ -389,17 +406,22 @@ async function syncOnce(): Promise<void> {
     }
 
     let pulled = 0;
-    for (const table of SYNC_TABLES) pulled += await pullTable(supabase, table);
+    let missing: SyncedTableName | null = null;
+    for (const table of SYNC_TABLES) {
+      const applied = await pullTable(supabase, table);
+      if (applied === null) missing = table;
+      else pulled += applied;
+    }
     if (pulled > 0) await refreshProfile();
 
     const at = nowIso();
     await db.meta.put({ key: LAST_SYNC_KEY, value: at });
-    setSyncState({
-      phase: rejected > 0 ? "error" : "idle",
-      lastSyncAt: at,
-      rejected,
-      error: rejected > 0 ? `El servidor rechazó ${rejected} cambio(s). ${lastError ?? ""}`.trim() : null,
-    });
+    const problem = missing
+      ? missingTableMessage(missing)
+      : rejected > 0
+        ? `El servidor rechazó ${rejected} cambio(s). ${lastError ?? ""}`.trim()
+        : null;
+    setSyncState({ phase: problem ? "error" : "idle", lastSyncAt: at, rejected, error: problem });
   } catch (error) {
     if (error instanceof NetworkError) {
       setSyncState({ phase: "offline", error: null });

@@ -56,6 +56,9 @@ Actúa como un Arquitecto de Software Senior, Ingeniero Full-Stack y Diseñador 
 4. **Progreso (Analítica):**
    - Selector de ejercicio con gráfica de evolución de **1RM estimado** y **peso máximo** a lo largo del tiempo.
    - Volumen total semanal/mensual levantado (en kg).
+   - **Peso corporal:** pesaje semanal (la tarjeta «Pesaje del lunes» aparece en Hoy cada lunes hasta registrarlo; se puede registrar o corregir cualquier día desde Progreso). Último peso, cambio frente al anterior y desde el inicio, y curva. No da XP: es solo registro. No se guarda la altura (el IMC no sirve para quien entrena fuerza).
+   - **Fuerza relativa (automática):** mejor 1RM estimado de los últimos 90 días ÷ peso corporal vigente el día de la serie (`1,0×` = levantar tu propio peso). Solo barra y mancuernas (con mancuernas cuenta la suma de las dos), series de hasta 15 reps. No requiere introducir nada.
+   - **Actividad:** totales semanales (12 semanas) de cualquier hábito con cantidad —p. ej. Flexiones (reps), Saltar la cuerda (min), Correr (km), disponibles como plantillas rápidas—, con esta semana, media semanal y mejor día.
    - Consistencia de hábitos por mes y tabla de Récords Personales (PRs) históricos.
 
 ---
@@ -148,11 +151,12 @@ Genera el archivo `supabase/schema.sql` con las siguientes tablas (todas con `id
 4. `template_exercises`: `template_id`, `exercise_id`, `order_index`, `target_sets`, `target_reps_min`, `target_reps_max`, `weight_increment`, `rest_seconds`.
 5. `workout_sessions`: `template_id`, `name`, `started_at`, `finished_at`, `total_volume`, `notes`, `xp_earned`.
 6. `workout_sets`: `session_id`, `exercise_id`, `set_order`, `set_type` (`working`, `warmup`), `weight`, `reps`, `rir`, `estimated_1rm`, `is_pr`, `completed_at`.
-7. `habits`: `name`, `type` (`binary`, `quantitative`, `linked`), `linked_event`, `target_value`, `unit`, `quick_increments` (int[]), `time_of_day` (`morning`, `afternoon`, `night`, `any`), `frequency_type`, `frequency_config` (jsonb), `attribute` (`STR`, `AGI`, `INT`, `STA`, `WIL`), `xp_reward`, `is_active`.
+7. `habits`: `name`, `type` (`binary`, `quantitative`, `linked`), `linked_event`, `target_value`, `unit`, `quick_increments` (numeric[], admite decimales como 0,5 km), `time_of_day` (`morning`, `afternoon`, `night`, `any`), `frequency_type`, `frequency_config` (jsonb), `attribute` (`STR`, `AGI`, `INT`, `STA`, `WIL`), `xp_reward`, `is_active`.
 8. `habit_logs`: `habit_id`, `log_date` (DATE), `current_value`, `completed` (bool), `is_frozen` (bool), `xp_earned`.
 9. `side_quest_catalog`: `title`, `description`, `attribute`, `rarity` (`common`, `rare`, `epic`), `context` (`gym_day`, `home`, `any`), `xp_reward`.
 10. `daily_side_quests`: `quest_id`, `assigned_date` (DATE), `completed` (bool), `rerolled` (bool), `completed_at`.
 11. `xp_ledger`: `attribute`, `amount`, `source_type` (`workout`, `pr`, `habit`, `side_quest`, `bonus`), `source_id`, `created_at` (fundamental para calcular clases de los últimos 30 días, buffs y debuffs con exactitud).
+12. `body_weights`: `measured_on` (DATE), `weight_kg` (numeric 20–400). Un pesaje por día (repetir el día lo corrige).
 
 ---
 

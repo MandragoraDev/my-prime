@@ -199,9 +199,16 @@ export interface XpLedgerEntry extends BaseRow {
   source_id: UUID | null;
 }
 
+/** Pesaje corporal (pensado para cada lunes). Uno por día: repetir el día lo corrige. */
+export interface BodyWeight extends BaseRow {
+  measured_on: ISODate;
+  weight_kg: number;
+}
+
 /** Nombre de tabla → tipo de fila. Fuente única para Dexie, el repositorio y la sync. */
 export interface TableRowMap {
   profiles: Profile;
+  body_weights: BodyWeight;
   exercises: Exercise;
   workout_templates: WorkoutTemplate;
   template_exercises: TemplateExercise;

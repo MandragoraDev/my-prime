@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable, type Table } from "dexie";
 import type {
+  BodyWeight,
   DailySideQuest,
   Exercise,
   Habit,
@@ -45,6 +46,7 @@ export class PrimeDB extends Dexie {
   side_quest_catalog!: EntityTable<SideQuest, "id">;
   daily_side_quests!: EntityTable<DailySideQuest, "id">;
   xp_ledger!: EntityTable<XpLedgerEntry, "id">;
+  body_weights!: EntityTable<BodyWeight, "id">;
   sync_queue!: Table<SyncQueueEntry, [SyncedTableName, UUID]>;
   meta!: EntityTable<MetaEntry, "key">;
 
@@ -67,6 +69,11 @@ export class PrimeDB extends Dexie {
       xp_ledger: "id, attribute, created_at, [attribute+created_at], [source_type+source_id], updated_at",
       sync_queue: "[table+row_id], queued_at",
       meta: "key",
+    });
+
+    // v2: pesaje corporal semanal.
+    this.version(2).stores({
+      body_weights: "id, measured_on, updated_at",
     });
   }
 }

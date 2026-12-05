@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { WeighInCard } from "@/components/body/weigh-in-card";
 import { TodayWorkoutCard } from "@/components/gym/today-workout-card";
 import { MainQuests } from "@/components/habits/main-quests";
 import { SideQuestBoard } from "@/components/quests/side-quest-board";
@@ -13,6 +14,7 @@ export default function TodayPage() {
       <TodayHeader />
       <div className="space-y-6">
         <CharacterSummary />
+        <WeighInCard />
         <TodayWorkoutCard />
         <MainQuests />
         <SideQuestBoard />

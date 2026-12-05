@@ -13,6 +13,7 @@ Especificación completa: [docs/spec.md](docs/spec.md).
 | 2 | Hoy: hábitos binarios/cuantitativos/vinculados, rachas con congelaciones, Tablón de Side Quests con reroll | ✅ |
 | 3 | Motor RPG (XP, niveles, clases, buffs/debuffs), hoja de personaje, mapa muscular, heatmap anual, Progreso con gráficas | ✅ |
 | 4 | Sincronización Dexie ↔ Supabase, cuenta, PWA instalable con service worker offline | ✅ (sync sin probar aún contra un proyecto Supabase real) |
+| 4.1 | Peso corporal (pesaje de los lunes), fuerza relativa automática, totales semanales de actividad (flexiones, cuerda, correr) | ✅ |
 
 ## Stack
 
@@ -31,7 +32,7 @@ Sin variables de entorno la app funciona en **modo solo-local**: el catálogo ba
 
 1. Crea un proyecto en Supabase.
 2. En **SQL Editor**, ejecuta `supabase/schema.sql` y después `supabase/seed.sql`.
-   - Crea las 11 tablas con RLS, el bucket `exercise-images` y un trigger que, al registrarte, crea tu perfil y siembra el catálogo (50 ejercicios + 35 side quests).
+   - Crea las 12 tablas con RLS, el bucket `exercise-images` y un trigger que, al registrarte, crea tu perfil y siembra el catálogo (50 ejercicios + 35 side quests).
    - Ambos scripts son idempotentes: puedes volver a ejecutarlos.
 3. Copia `.env.example` a `.env.local` y rellena la URL y la clave pública del proyecto.
 4. En **Authentication → Providers → Email**, deja activado email + contraseña. Si mantienes «Confirm email», tendrás que confirmar el correo antes del primer inicio de sesión.

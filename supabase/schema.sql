@@ -184,7 +184,7 @@ create table if not exists public.habits (
   linked_event       text check (linked_event in ('on_workout_complete')),
   target_value       numeric(10, 2) check (target_value > 0),
   unit               text,
-  quick_increments   integer[] not null default '{}',
+  quick_increments   numeric(10, 2)[] not null default '{}',
   time_of_day        text not null default 'any'
                        check (time_of_day in ('morning', 'afternoon', 'night', 'any')),
   frequency_type     text not null default 'daily'
@@ -202,6 +202,21 @@ create table if not exists public.habits (
   constraint habits_quantitative_requires_target check (type <> 'quantitative' or target_value is not null),
   constraint habits_linked_requires_event check (type <> 'linked' or linked_event is not null)
 );
+
+-- Incrementos con decimales (p. ej. +0,5 km). Migra las bases creadas con integer[].
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'habits'
+      and column_name = 'quick_increments' and udt_name = '_int4'
+  ) then
+    alter table public.habits alter column quick_increments drop default;
+    alter table public.habits
+      alter column quick_increments type numeric(10, 2)[] using quick_increments::numeric(10, 2)[];
+    alter table public.habits alter column quick_increments set default '{}';
+  end if;
+end $$;
 
 
 -- -----------------------------------------------------------------------------
@@ -281,6 +296,22 @@ create table if not exists public.xp_ledger (
 
 
 -- -----------------------------------------------------------------------------
+-- 12. body_weights — pesaje corporal (semanal). Uno por día y usuario: el
+-- cliente actualiza el del mismo día en vez de duplicarlo.
+-- -----------------------------------------------------------------------------
+
+create table if not exists public.body_weights (
+  id           uuid primary key default gen_random_uuid(),
+  user_id      uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  measured_on  date not null,
+  weight_kg    numeric(5, 2) not null check (weight_kg between 20 and 400),
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  deleted_at   timestamptz
+);
+
+
+-- -----------------------------------------------------------------------------
 -- Índices de consulta (además de los de sync, creados en el bloque siguiente)
 -- -----------------------------------------------------------------------------
 
@@ -296,6 +327,7 @@ create index if not exists daily_side_quests_user_date_idx       on public.daily
 create index if not exists daily_side_quests_quest_idx           on public.daily_side_quests (quest_id);
 create index if not exists xp_ledger_user_created_idx            on public.xp_ledger (user_id, created_at);
 create index if not exists xp_ledger_user_attribute_created_idx  on public.xp_ledger (user_id, attribute, created_at);
+create index if not exists body_weights_user_measured_idx        on public.body_weights (user_id, measured_on);
 
 
 -- -----------------------------------------------------------------------------
@@ -308,7 +340,8 @@ declare
 begin
   foreach t in array array[
     'profiles', 'exercises', 'workout_templates', 'template_exercises', 'workout_sessions',
-    'workout_sets', 'habits', 'habit_logs', 'side_quest_catalog', 'daily_side_quests', 'xp_ledger'
+    'workout_sets', 'habits', 'habit_logs', 'side_quest_catalog', 'daily_side_quests', 'xp_ledger',
+    'body_weights'
   ]
   loop
     -- updated_at lo gestiona el servidor (también en INSERT) → cursor fiable para el pull.

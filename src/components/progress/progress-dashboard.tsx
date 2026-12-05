@@ -1,13 +1,18 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { LineChart as LineIcon, Table2, Trophy } from "lucide-react";
+import { LineChart as LineIcon, Trophy } from "lucide-react";
 import { useMemo, useState } from "react";
+import { ActivityPanel } from "@/components/progress/activity-panel";
+import { BodyWeightPanel } from "@/components/progress/body-weight-panel";
 import { StrengthChart, VolumeChart } from "@/components/progress/charts";
+import { DataTable, MeterList, TableToggle } from "@/components/progress/parts";
+import { RelativeStrengthPanel } from "@/components/progress/relative-strength-panel";
 import { EmptyState, Eyebrow } from "@/components/ui/badges";
 import { Segmented, Select } from "@/components/ui/form";
 import { Panel } from "@/components/ui/panel";
 import { useToday } from "@/hooks/use-clock";
+import { listBodyWeights } from "@/lib/body/weight";
 import { db } from "@/lib/db/dexie";
 import { alive } from "@/lib/db/repo";
 import {
@@ -20,16 +25,14 @@ import {
   monthKey,
   startOfWeek,
 } from "@/lib/dates";
-import { CHART_SERIES } from "@/lib/constants";
 import { formatNumber, formatVolume, formatWeight } from "@/lib/format";
 import { completionRatio, dayCompletion, indexLogs } from "@/lib/habits/schedule";
 import { epley1RM, setVolume } from "@/lib/gym/progression";
-import { cn } from "@/lib/utils";
-import type { Exercise, ISODate, WorkoutSet } from "@/types/db";
+import type { BodyWeight, Exercise, Habit, HabitLog, ISODate, WorkoutSet } from "@/types/db";
 
 type Granularity = "week" | "month";
 
-/** Pestaña Progreso: fuerza, volumen, constancia y récords personales. */
+/** Pestaña Progreso: fuerza, peso corporal, volumen, actividad, constancia y récords. */
 export function ProgressDashboard() {
   const today = useToday();
   const data = useLiveQuery(async () => {
@@ -44,15 +47,19 @@ export function ProgressDashboard() {
     const exercises = new Map((await db.exercises.toArray()).map((e) => [e.id, e]));
     const habits = await db.habits.filter(alive).toArray();
     const logs = await db.habit_logs.where("log_date").aboveOrEqual(addDays(today, -200)).filter(alive).toArray();
-    return { sessions, sessionDate, sets, exercises, habits, logs, today };
+    const bodyWeights = await listBodyWeights();
+    return { sessions, sessionDate, sets, exercises, habits, logs, bodyWeights, today };
   }, [today]);
 
   if (!data) return <div className="h-64 animate-pulse rounded-xl bg-hud-panel" />;
-  if (data.sessions.length === 0 && data.habits.length === 0) {
+  if (data.sessions.length === 0 && data.habits.length === 0 && data.bodyWeights.length === 0) {
     return (
-      <EmptyState icon={<LineIcon />} title="Aún no hay datos">
-        Completa entrenos y hábitos: aquí verás tu 1RM, tu volumen, tu constancia y tus récords.
-      </EmptyState>
+      <div className="space-y-4">
+        <EmptyState icon={<LineIcon />} title="Aún no hay datos">
+          Completa entrenos y hábitos: aquí verás tu 1RM, tu volumen, tu constancia y tus récords.
+        </EmptyState>
+        <BodyWeightPanel entries={data.bodyWeights} today={data.today} />
+      </div>
     );
   }
   return <Dashboard {...data} />;
@@ -63,14 +70,15 @@ interface DashboardData {
   sessionDate: Map<string, ISODate>;
   sets: WorkoutSet[];
   exercises: Map<string, Exercise>;
-  habits: Parameters<typeof dayCompletion>[0];
-  logs: Parameters<typeof indexLogs>[0];
+  habits: Habit[];
+  logs: HabitLog[];
+  bodyWeights: BodyWeight[];
   today: ISODate;
 }
 
 const e1rmOf = (s: WorkoutSet) => s.estimated_1rm ?? epley1RM(s.weight, s.reps);
 
-function Dashboard({ sessions, sessionDate, sets, exercises, habits, logs, today }: DashboardData) {
+function Dashboard({ sessions, sessionDate, sets, exercises, habits, logs, bodyWeights, today }: DashboardData) {
   // ---- Resumen 30 días
   const summary = useMemo(() => {
     const from = addDays(today, -29);
@@ -143,7 +151,7 @@ function Dashboard({ sessions, sessionDate, sets, exercises, habits, logs, today
       const key = granularity === "week" ? startOfWeek(date) : monthKey(date);
       buckets.set(key, (buckets.get(key) ?? 0) + setVolume(s, exercises.get(s.exercise_id)));
     }
-    return keys.map(({ key, label }) => ({ label, volume: Math.round(buckets.get(key) ?? 0) }));
+    return keys.map(({ key, label }) => ({ label, value: Math.round(buckets.get(key) ?? 0) }));
   }, [sets, sessionDate, exercises, granularity, today]);
 
   // ---- Constancia de hábitos por mes
@@ -278,12 +286,18 @@ function Dashboard({ sessions, sessionDate, sets, exercises, habits, logs, today
         {volumeTable ? (
           <DataTable
             head={[granularity === "week" ? "Semana del" : "Mes", "Volumen"]}
-            rows={[...volume].reverse().map((v) => [v.label, formatVolume(v.volume)])}
+            rows={[...volume].reverse().map((v) => [v.label, formatVolume(v.value)])}
           />
         ) : (
           <VolumeChart data={volume} />
         )}
       </Panel>
+
+      <BodyWeightPanel entries={bodyWeights} today={today} />
+
+      <RelativeStrengthPanel sets={sets} sessionDate={sessionDate} exercises={exercises} bodyWeights={bodyWeights} today={today} />
+
+      <ActivityPanel habits={habits} logs={logs} today={today} />
 
       <Panel>
         <Eyebrow>Constancia</Eyebrow>
@@ -328,94 +342,6 @@ function Dashboard({ sessions, sessionDate, sets, exercises, habits, logs, today
           />
         )}
       </Panel>
-    </div>
-  );
-}
-
-function TableToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={() => onChange(!on)}
-      className={cn(
-        "grid size-8 shrink-0 place-items-center rounded-lg border",
-        on ? "border-hud-accent/60 text-hud-accent" : "border-hud-border text-hud-dim hover:text-hud-muted",
-      )}
-      aria-label={on ? "Ver gráfica" : "Ver tabla"}
-      title={on ? "Ver gráfica" : "Ver tabla"}
-    >
-      {on ? <LineIcon className="size-4" /> : <Table2 className="size-4" />}
-    </button>
-  );
-}
-
-function DataTable({ head, rows }: { head: string[]; rows: string[][] }) {
-  return (
-    <div className="max-h-80 overflow-auto rounded-lg border border-hud-border">
-      <table className="w-full text-sm">
-        <thead className="sticky top-0 bg-hud-raised text-left text-[11px] text-hud-dim uppercase">
-          <tr>
-            {head.map((h, i) => (
-              <th key={h} scope="col" className={cn("px-2.5 py-2 font-medium whitespace-nowrap", i > 0 && "text-right")}>
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-hud-border">
-          {rows.map((row, r) => (
-            <tr key={r}>
-              {row.map((cell, i) => (
-                <td
-                  key={i}
-                  className={cn(
-                    "px-2.5 py-2",
-                    i > 0 && "text-right font-mono whitespace-nowrap tabular-nums text-hud-muted",
-                    i === 0 && "max-w-32 truncate",
-                  )}
-                >
-                  {cell}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-/** Medidores horizontales: el % es la cifra; la barra solo la acompaña. */
-function MeterList({
-  title,
-  items,
-}: {
-  title: string;
-  items: { key: string; label: string; ratio: number | null; detail?: string }[];
-}) {
-  return (
-    <div>
-      <p className="mb-2 text-xs font-medium text-hud-muted">{title}</p>
-      <ul className="space-y-2">
-        {items.map((item) => (
-          <li key={item.key} className="grid grid-cols-[5.5rem_1fr_3rem] items-center gap-2 text-xs">
-            <span className="truncate first-letter:uppercase">{item.label}</span>
-            <span
-              className="h-2 overflow-hidden rounded-full"
-              style={{ backgroundColor: `color-mix(in oklab, ${CHART_SERIES.primary} 16%, transparent)` }}
-            >
-              <span
-                className="block h-full rounded-full"
-                style={{ width: `${Math.round((item.ratio ?? 0) * 100)}%`, backgroundColor: CHART_SERIES.primary }}
-              />
-            </span>
-            <span className="text-right font-mono tabular-nums text-hud-muted" title={item.detail}>
-              {item.ratio === null ? "—" : `${Math.round(item.ratio * 100)}%`}
-            </span>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

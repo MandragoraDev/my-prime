@@ -147,7 +147,7 @@ function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
       {!habit && (
         <div>
           <p className="mb-1.5 text-xs font-medium text-hud-muted">Plantillas rápidas</p>
-          <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
+          <div className="flex flex-wrap gap-1.5">
             {HABIT_PRESETS.map((preset) => (
               <ToggleChip
                 key={preset.name}

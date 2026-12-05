@@ -121,33 +121,79 @@ export function StrengthChart({ data, unit }: { data: StrengthPoint[]; unit: str
   );
 }
 
-export interface VolumePoint {
+export interface TotalPoint {
   label: string;
-  volume: number;
+  value: number;
 }
 
-/** Volumen total por semana o por mes (una serie → un color). */
-export function VolumeChart({ data }: { data: VolumePoint[] }) {
+/** Totales por periodo (semana o mes): una serie → un color. */
+export function TotalsChart({ data, unit, name }: { data: TotalPoint[]; unit: string; name: string }) {
   return (
     <div className="h-56 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 16, right: 4, bottom: 0, left: -4 }}>
           <CartesianGrid vertical={false} stroke={CHART_CHROME.grid} />
           <XAxis dataKey="label" tick={TICK} tickLine={false} axisLine={{ stroke: CHART_CHROME.axis }} minTickGap={8} />
-          <YAxis tick={TICK} tickLine={false} axisLine={false} width={56} tickFormatter={(v: number) => formatCompact(v)} />
+          <YAxis
+            tick={TICK}
+            tickLine={false}
+            axisLine={false}
+            width={56}
+            allowDecimals={false}
+            tickFormatter={(v: number) => formatCompact(v)}
+          />
           <Tooltip
-            content={(props) => <ChartTooltip {...props} unit="kg" />}
+            content={(props) => <ChartTooltip {...props} unit={unit} />}
             cursor={{ fill: "rgba(255,255,255,0.04)" }}
           />
-          <Bar
-            dataKey="volume"
-            name="Volumen"
-            fill={CHART_SERIES.primary}
-            maxBarSize={24}
-            radius={[4, 4, 0, 0]}
+          <Bar dataKey="value" name={name} fill={CHART_SERIES.primary} maxBarSize={24} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/** Volumen total por semana o por mes. */
+export function VolumeChart({ data }: { data: TotalPoint[] }) {
+  return <TotalsChart data={data} unit="kg" name="Volumen" />;
+}
+
+export interface WeightPoint {
+  label: string;
+  kg: number;
+}
+
+/** Peso corporal por pesaje (una serie, sin leyenda: el título la nombra). */
+export function BodyWeightChart({ data }: { data: WeightPoint[] }) {
+  const last = data.length - 1;
+  return (
+    <div className="h-56 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data} margin={{ top: 12, right: 40, bottom: 0, left: -12 }}>
+          <CartesianGrid vertical={false} stroke={CHART_CHROME.grid} />
+          <XAxis dataKey="label" tick={TICK} tickLine={false} axisLine={{ stroke: CHART_CHROME.axis }} minTickGap={16} />
+          <YAxis
+            tick={TICK}
+            tickLine={false}
+            axisLine={false}
+            width={44}
+            domain={[(min: number) => Math.floor(min - 1), (max: number) => Math.ceil(max + 1)]}
+          />
+          <Tooltip content={(props) => <ChartTooltip {...props} unit="kg" />} cursor={{ stroke: CHART_CHROME.tick, strokeWidth: 1 }} />
+          <Line
+            type="monotone"
+            dataKey="kg"
+            name="Peso"
+            stroke={CHART_SERIES.primary}
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            dot={{ r: 4, fill: CHART_SERIES.primary, stroke: SURFACE, strokeWidth: 2 }}
+            activeDot={{ r: 6, stroke: SURFACE, strokeWidth: 2 }}
+            label={endLabel(last)}
             isAnimationActive={false}
           />
-        </BarChart>
+        </LineChart>
       </ResponsiveContainer>
     </div>
   );
