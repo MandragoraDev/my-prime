@@ -115,3 +115,50 @@ export function nextTemplate(
   if (!last) return active[0];
   return active.find((t) => t.order_index > last.order_index) ?? active[0];
 }
+
+/** Sesiones seguidas sin superar el mejor 1RM a partir de las cuales se avisa. */
+export const STALL_SESSIONS = 3;
+
+export interface SessionBest {
+  /** Mejor 1RM estimado de la sesión (series efectivas). */
+  e1rm: number;
+  /** Peso más alto de las series efectivas. */
+  topWeight: number;
+}
+
+export interface StallInfo {
+  /** Sesiones recientes seguidas sin superar la mejor marca. */
+  sessions: number;
+  best: number;
+  /** Peso de descarga sugerido (−10 % del último peso, redondeado al incremento). */
+  deloadWeight: number;
+}
+
+/**
+ * Estancamiento: las últimas `STALL_SESSIONS` sesiones (o más) no superan el
+ * mejor 1RM estimado anterior. Si la última sesión ya fue de descarga (peso
+ * ≤ 92 % del de la racha), no avisa: se está aplicando el consejo.
+ * `history` va en orden cronológico.
+ */
+export function detectStall(history: SessionBest[], increment: number): StallInfo | null {
+  let best = -Infinity;
+  let lastRecord = -1;
+  history.forEach((h, i) => {
+    if (h.e1rm > best + 0.001) {
+      best = h.e1rm;
+      lastRecord = i;
+    }
+  });
+  const sessions = history.length - 1 - lastRecord;
+  if (lastRecord < 0 || sessions < STALL_SESSIONS) return null;
+
+  const last = history[history.length - 1];
+  if (last.topWeight <= 0) return null;
+  const stretch = history.slice(lastRecord);
+  const heaviest = Math.max(...stretch.map((h) => h.topWeight));
+  if (last.topWeight <= heaviest * 0.92) return null;
+
+  const step = increment > 0 ? increment : 1;
+  const deloadWeight = round2(Math.max(step, Math.round((last.topWeight * 0.9) / step) * step));
+  return { sessions, best, deloadWeight };
+}

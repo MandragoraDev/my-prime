@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { PixelHero } from "@/components/rpg/pixel-hero";
 import { AccountPanel, wipe } from "@/components/settings/account-panel";
+import { PreferencesPanel } from "@/components/settings/preferences-panel";
 import { SystemStatus } from "@/components/system/system-status";
 import { Eyebrow } from "@/components/ui/badges";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ export function SettingsScreen() {
     <div className="space-y-4">
       <ProfilePanel />
       <AccountPanel />
+      <PreferencesPanel />
       <InstallPanel />
       <DataPanel />
       <SystemStatus />

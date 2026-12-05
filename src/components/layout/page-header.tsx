@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Ornament } from "@/components/ui/ornament";
 
 export function PageHeader({
   eyebrow,
@@ -17,6 +18,7 @@ export function PageHeader({
           <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-hud-dim">{eyebrow}</p>
         )}
         <h1 className="font-display text-2xl font-semibold tracking-wide">{title}</h1>
+        <Ornament className="mt-1" />
       </div>
       {children}
     </header>

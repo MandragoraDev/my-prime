@@ -32,6 +32,7 @@ import type { Profile, SyncedTableName, TableRowMap, UUID } from "@/types/db";
 export const SYNC_TABLES: readonly SyncedTableName[] = [
   "profiles",
   "body_weights",
+  "journal_entries",
   "exercises",
   "side_quest_catalog",
   "workout_templates",
@@ -106,6 +107,19 @@ function isMissingTable(error: { code?: string } | null | undefined): boolean {
 
 function missingTableMessage(table: SyncedTableName): string {
   return `Falta la tabla «${table}» en Supabase: vuelve a ejecutar supabase/schema.sql en el SQL Editor.`;
+}
+
+/** Columna nueva que aún no existe en Supabase (esquema sin actualizar). */
+function isMissingColumn(error: { code?: string } | null | undefined): boolean {
+  return error?.code === "PGRST204" || error?.code === "42703";
+}
+
+function rejectionMessage(table: SyncedTableName, error: { code?: string; message: string }): string {
+  if (isMissingTable(error)) return missingTableMessage(table);
+  if (isMissingColumn(error)) {
+    return `Falta una columna nueva en «${table}» en Supabase: vuelve a ejecutar supabase/schema.sql en el SQL Editor.`;
+  }
+  return `${table}: ${error.message}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -186,7 +200,7 @@ async function pushTable(supabase: SupabaseClient, table: SyncedTableName, userI
       const rowError = await upsert(supabase, table, [row]);
       if (rowError) {
         outcome.rejected++;
-        outcome.lastError = isMissingTable(rowError) ? missingTableMessage(table) : `${table}: ${rowError.message}`;
+        outcome.lastError = rejectionMessage(table, rowError);
         console.warn("[sync] Fila rechazada", table, row.id, rowError);
       } else {
         accepted.push(entry);

@@ -1,14 +1,17 @@
 import { db } from "@/lib/db/dexie";
 import { alive } from "@/lib/db/repo";
 import {
+  detectStall,
   setVolume,
   suggestProgression,
   targetsFor,
   type ProgressionSuggestion,
   type ProgressionTargets,
+  type StallInfo,
 } from "@/lib/gym/progression";
 import {
   getActiveSession,
+  getExerciseHistory,
   getHistoricalBest,
   getPreviousPerformance,
   type PreviousPerformance,
@@ -23,6 +26,8 @@ export interface ActiveExercise {
   previous: PreviousPerformance | null;
   suggestion: ProgressionSuggestion;
   historicalBest: number | null;
+  /** Aviso de estancamiento (null si progresa o no hay historial suficiente). */
+  stall: StallInfo | null;
 }
 
 export interface ActiveWorkout {
@@ -81,6 +86,7 @@ export async function loadActiveWorkout(): Promise<ActiveWorkout | null> {
       previous,
       suggestion: suggestProgression(previous?.working ?? [], targets),
       historicalBest: await getHistoricalBest(exerciseId, session.id),
+      stall: detectStall(await getExerciseHistory(exerciseId, session.id), targets.increment),
     });
   }
 

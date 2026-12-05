@@ -59,6 +59,7 @@ export const XP_REWARDS = {
   workoutWil: 15,
   personalRecord: 20,
   allMainQuestsBonus: 25,
+  journalEntry: 15,
 } as const;
 
 export type BodyRegion = "chest" | "back" | "legs" | "shoulders" | "arms" | "core";

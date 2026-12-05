@@ -42,12 +42,18 @@ Actúa como un Arquitecto de Software Senior, Ingeniero Full-Stack y Diseñador 
    - Tarjeta destacada: **"Entreno de Hoy"** mostrando automáticamente la siguiente rutina de la cola rotativa (con botón "Iniciar Entreno" y opción discreta para cambiar de rutina).
    - **Main Quests (Hábitos Diarios):** Agrupados por bloque horario (`Mañana`, `Tarde`, `Noche`).
    - **Tablón de Side Quests:** 2 a 3 misiones generadas para el día con su etiqueta de rareza, recompensa de XP y botón de `Reroll` (1 uso diario).
+   - **Máxima del día:** una cita estoica con su fuente (Marco Aurelio, Séneca, Epicteto…), integrada en la app y la misma en todos los dispositivos (`src/lib/stoic/maxims.ts`).
+   - **Diario estoico:** intención de la mañana (*premeditatio malorum*: qué puede complicarse y cómo responder) y examen de la noche (Séneca: qué hice bien, en qué fallé, qué haré mejor). Una entrada por día y tipo; la primera vez da +15 XP (Disciplina por la mañana, Intelecto por la noche). Historial en una hoja desde la misma tarjeta.
+   - **Examen semanal** (lunes y martes, hasta cerrarlo): entrenos, volumen, % de hábitos, XP, récords y peso de la semana pasada frente a la anterior.
 2. **Gym:**
    - Gestor de Rutinas (cola rotativa ordenada: Día A, Día B, Día C, Día D...).
    - Catálogo visual de ejercicios (buscador por nombre/músculo, imágenes/GIFs y botón para crear ejercicios personalizados subiendo imagen a Supabase Storage o pegando URL).
-   - Historial cronológico de sesiones pasadas.
+   - Historial cronológico de sesiones pasadas. **Corregir series** de una sesión terminada (peso, reps o quitar series): recalcula 1RM, volumen, récords del ejercicio en orden cronológico (también en sesiones posteriores) y su XP.
+   - En el entreno activo: **calculadora de discos** para ejercicios con barra (discos por lado del peso objetivo; barra y discos disponibles configurables por dispositivo) y **aviso de estancamiento** tras 3 sesiones sin superar el mejor 1RM (sugiere una descarga del −10 % o cambiar el rango de reps; se calla mientras se hace la descarga).
 3. **Personaje (Hoja RPG estilo WoW):**
    - Avatar, Nivel General, Título/Clase dinámica y barra de XP principal (estilo *Rested XP* en azul/morado cuando hay racha activa).
+   - **Hazañas:** logros únicos calculados a partir de los datos (entrenos, récords, fuerza relativa, volumen acumulado, flexiones, km, semana perfecta, pesajes seguidos, side quests). Dan XP una sola vez (40/80/150 según rareza) como `bonus` en `xp_ledger` con `source_id` fijo por hazaña; se retiran solo si una corrección o un borrado de entreno deja de cumplirlas.
+   - **Memento mori:** la vida en semanas (90 años × 52) a partir de `profiles.birth_date` (opcional).
    - **Avatar en pixel art** (original, generado en código en `src/lib/rpg/sprite.ts`): cada clase tiene su equipo (p. ej. hoplita con casco corintio para Guerrero Protección, centurión para Guerrero Armas) y mejora con el nivel: capa desde el nivel 5 y remates dorados desde el 10. Respira y parpadea (sin animación con «reducir movimiento»). Sustituye a la foto de perfil: `profiles.avatar_url` queda sin uso en la interfaz.
    - **5 Barras Horizontales de Atributos** (`STR`, `AGI`, `INT`, `STA`, `WIL`) mostrando nivel individual, progreso numérico (`420 / 600 XP`) y barra de progreso con color semántico. *(No usar gráfico de radar/pentágono).*
    - Panel de **Buffs y Debuffs** con tooltips explicando qué los activó y su efecto.
@@ -145,7 +151,7 @@ Actúa como un Arquitecto de Software Senior, Ingeniero Full-Stack y Diseñador 
 
 Genera el archivo `supabase/schema.sql` con las siguientes tablas (todas con `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`, `user_id UUID REFERENCES auth.users`, `created_at`, `updated_at` y políticas RLS):
 
-1. `profiles`: `username`, `avatar_url`, `total_xp`, `level`, `current_class`, `str_xp`, `agi_xp`, `int_xp`, `sta_xp`, `wil_xp`.
+1. `profiles`: `username`, `avatar_url`, `total_xp`, `level`, `current_class`, `str_xp`, `agi_xp`, `int_xp`, `sta_xp`, `wil_xp`, `birth_date` (opcional, memento mori).
 2. `exercises`: `name`, `muscle_group`, `secondary_muscles` (text[]), `equipment_type` (`barbell`, `dumbbell`, `machine`, `cable`, `bodyweight`), `weight_mode` (`total`, `per_hand`), `image_url`, `pinned_notes`, `is_custom`.
 3. `workout_templates`: `name`, `description`, `order_index`, `is_active`.
 4. `template_exercises`: `template_id`, `exercise_id`, `order_index`, `target_sets`, `target_reps_min`, `target_reps_max`, `weight_increment`, `rest_seconds`.
@@ -157,6 +163,7 @@ Genera el archivo `supabase/schema.sql` con las siguientes tablas (todas con `id
 10. `daily_side_quests`: `quest_id`, `assigned_date` (DATE), `completed` (bool), `rerolled` (bool), `completed_at`.
 11. `xp_ledger`: `attribute`, `amount`, `source_type` (`workout`, `pr`, `habit`, `side_quest`, `bonus`), `source_id`, `created_at` (fundamental para calcular clases de los últimos 30 días, buffs y debuffs con exactitud).
 12. `body_weights`: `measured_on` (DATE), `weight_kg` (numeric 20–400). Un pesaje por día (repetir el día lo corrige).
+13. `journal_entries`: `entry_date` (DATE), `kind` (`morning`, `evening`), `answers` (jsonb por clave de pregunta).
 
 ---
 

@@ -6,7 +6,7 @@ import { BellRing, SkipForward, TimerReset } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useNow } from "@/hooks/use-clock";
 import { db } from "@/lib/db/dexie";
-import { haptic, playChime } from "@/lib/feedback";
+import { SOUND_KEY, haptic, playChime, soundEnabled } from "@/lib/feedback";
 import { formatClock } from "@/lib/format";
 import { REST_TIMER_KEY, adjustRestTimer, clearRestTimer, parseRestTimer } from "@/lib/gym/workout";
 import { cn } from "@/lib/utils";
@@ -20,6 +20,7 @@ export function RestTimerBar() {
   const timer = useLiveQuery(async () => parseRestTimer((await db.meta.get(REST_TIMER_KEY))?.value) ?? null);
   const now = useNow(250);
   const firedFor = useRef<number | null>(null);
+  const sound = soundEnabled(useLiveQuery(async () => (await db.meta.get(SOUND_KEY))?.value ?? true));
 
   const remaining = timer && now !== null ? timer.endsAt - now : null;
   const finished = remaining !== null && remaining <= 0;
@@ -32,12 +33,12 @@ export function RestTimerBar() {
       // Solo suena si terminó ahora mismo (no al volver horas después).
       if (Date.now() - endsAt < 3000) {
         haptic("timer");
-        playChime();
+        if (sound) playChime();
       }
     }
     const t = setTimeout(() => void clearRestTimer(), 4000);
     return () => clearTimeout(t);
-  }, [finished, endsAt]);
+  }, [finished, endsAt, sound]);
 
   const progress = timer && remaining !== null ? Math.max(0, Math.min(1, remaining / timer.durationMs)) : 0;
 

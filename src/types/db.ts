@@ -86,6 +86,8 @@ export interface Profile extends BaseRow {
   int_xp: number;
   sta_xp: number;
   wil_xp: number;
+  /** Para el memento mori (semanas de vida). Opcional. */
+  birth_date?: ISODate | null;
 }
 
 export interface Exercise extends BaseRow {
@@ -205,10 +207,23 @@ export interface BodyWeight extends BaseRow {
   weight_kg: number;
 }
 
+export type JournalKind = "morning" | "evening";
+
+/**
+ * Diario estoico: intención de la mañana y examen de la noche. Una entrada por
+ * día y tipo; `answers` guarda las respuestas por clave de pregunta.
+ */
+export interface JournalEntry extends BaseRow {
+  entry_date: ISODate;
+  kind: JournalKind;
+  answers: Record<string, string>;
+}
+
 /** Nombre de tabla → tipo de fila. Fuente única para Dexie, el repositorio y la sync. */
 export interface TableRowMap {
   profiles: Profile;
   body_weights: BodyWeight;
+  journal_entries: JournalEntry;
   exercises: Exercise;
   workout_templates: WorkoutTemplate;
   template_exercises: TemplateExercise;

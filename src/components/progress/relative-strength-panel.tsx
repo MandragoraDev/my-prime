@@ -4,30 +4,16 @@ import { useMemo, useState } from "react";
 import { DataTable, MeterBar, TableToggle } from "@/components/progress/parts";
 import { Eyebrow } from "@/components/ui/badges";
 import { Panel } from "@/components/ui/panel";
-import { weightOn } from "@/lib/body/weight";
+import { RELATIVE_MAX_REPS as MAX_REPS, relativeStrength } from "@/lib/body/relative";
 import { addDays, formatDayMonthYear } from "@/lib/dates";
 import { formatNumber } from "@/lib/format";
-import { epley1RM, volumeFactor } from "@/lib/gym/progression";
 import type { BodyWeight, Exercise, ISODate, WorkoutSet } from "@/types/db";
 
 /** Ventana de cálculo: el mejor 1RM de los últimos 90 días. */
 const WINDOW_DAYS = 90;
-/** Más allá de ~15 reps la estimación del 1RM pierde fiabilidad. */
-const MAX_REPS = 15;
 /** Escala de las barras: 2× tu peso corporal llena la barra. */
 const SCALE = 2;
 const MAX_ROWS = 6;
-
-interface Row {
-  id: string;
-  name: string;
-  ratio: number;
-  /** 1RM estimado total (con mancuernas, la suma de las dos). */
-  e1rm: number;
-  bodyWeight: number;
-  date: ISODate;
-  perHand: boolean;
-}
 
 /**
  * Fuerza relativa: 1RM estimado ÷ peso corporal del día de la serie. Solo
@@ -48,35 +34,10 @@ export function RelativeStrengthPanel({
 }) {
   const [table, setTable] = useState(false);
 
-  const rows = useMemo(() => {
-    if (bodyWeights.length === 0) return [];
-    const from = addDays(today, -(WINDOW_DAYS - 1));
-    const best = new Map<string, Row>();
-    for (const s of sets) {
-      const exercise = exercises.get(s.exercise_id);
-      if (!exercise || (exercise.equipment_type !== "barbell" && exercise.equipment_type !== "dumbbell")) continue;
-      if (s.reps > MAX_REPS || s.weight <= 0) continue;
-      const date = sessionDate.get(s.session_id);
-      if (!date || date < from) continue;
-      const bodyWeight = weightOn(bodyWeights, date);
-      if (!bodyWeight) continue;
-      const e1rm = (s.estimated_1rm ?? epley1RM(s.weight, s.reps)) * volumeFactor(exercise);
-      const ratio = e1rm / bodyWeight;
-      const current = best.get(exercise.id);
-      if (!current || ratio > current.ratio) {
-        best.set(exercise.id, {
-          id: exercise.id,
-          name: exercise.name,
-          ratio,
-          e1rm,
-          bodyWeight,
-          date,
-          perHand: exercise.weight_mode === "per_hand",
-        });
-      }
-    }
-    return [...best.values()].sort((a, b) => b.ratio - a.ratio);
-  }, [sets, sessionDate, exercises, bodyWeights, today]);
+  const rows = useMemo(
+    () => relativeStrength(sets, sessionDate, exercises, bodyWeights, addDays(today, -(WINDOW_DAYS - 1))),
+    [sets, sessionDate, exercises, bodyWeights, today],
+  );
 
   const top = rows.slice(0, MAX_ROWS);
 

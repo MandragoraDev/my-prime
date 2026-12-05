@@ -6,6 +6,7 @@ import type {
   Habit,
   HabitLog,
   ISODateTime,
+  JournalEntry,
   Profile,
   SideQuest,
   SyncedTableName,
@@ -47,6 +48,7 @@ export class PrimeDB extends Dexie {
   daily_side_quests!: EntityTable<DailySideQuest, "id">;
   xp_ledger!: EntityTable<XpLedgerEntry, "id">;
   body_weights!: EntityTable<BodyWeight, "id">;
+  journal_entries!: EntityTable<JournalEntry, "id">;
   sync_queue!: Table<SyncQueueEntry, [SyncedTableName, UUID]>;
   meta!: EntityTable<MetaEntry, "key">;
 
@@ -74,6 +76,11 @@ export class PrimeDB extends Dexie {
     // v2: pesaje corporal semanal.
     this.version(2).stores({
       body_weights: "id, measured_on, updated_at",
+    });
+
+    // v3: diario estoico (mañana y noche).
+    this.version(3).stores({
+      journal_entries: "id, entry_date, [entry_date+kind], updated_at",
     });
   }
 }

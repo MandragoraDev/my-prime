@@ -45,24 +45,44 @@ export function unlockAudio(): void {
   if (ctx && ctx.state === "suspended") void ctx.resume();
 }
 
-/** Dos notas cortas y suaves (fin del descanso). */
+/** Clave de `meta`: sonido al terminar el descanso (del dispositivo; por defecto, activado). */
+export const SOUND_KEY = "rest_sound";
+
+export function soundEnabled(value: unknown): boolean {
+  return value !== false;
+}
+
+/**
+ * Cuenco tibetano: un golpe grave con parciales inarmónicos que se apagan
+ * despacio, y un segundo golpe más suave. Se oye sin sobresaltar.
+ */
 export function playChime(): void {
   const ctx = getAudioContext();
   if (!ctx) return;
   if (ctx.state === "suspended") void ctx.resume();
 
-  const notes = [880, 1318.5];
-  notes.forEach((frequency, i) => {
-    const start = ctx.currentTime + i * 0.18;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.value = frequency;
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.12, start + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.32);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + 0.34);
-  });
+  const strike = (at: number, volume: number) => {
+    const fundamental = 330;
+    // Parciales típicos de un cuenco (no son múltiplos exactos) y un batido leve en la fundamental.
+    const partials: [number, number, number][] = [
+      [fundamental, 1, 3.2],
+      [fundamental + 1.6, 0.6, 3.2],
+      [fundamental * 2.71, 0.35, 2.2],
+      [fundamental * 5.15, 0.12, 1.2],
+    ];
+    for (const [frequency, weight, decay] of partials) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(volume * weight, at + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + decay);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(at);
+      osc.stop(at + decay + 0.05);
+    }
+  };
+  strike(ctx.currentTime, 0.16);
+  strike(ctx.currentTime + 0.9, 0.1);
 }

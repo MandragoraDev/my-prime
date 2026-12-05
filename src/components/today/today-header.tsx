@@ -1,6 +1,7 @@
 "use client";
 
 import { SyncIndicator } from "@/components/sync/sync-indicator";
+import { Ornament } from "@/components/ui/ornament";
 import { useToday } from "@/hooks/use-clock";
 import { formatDayLong } from "@/lib/dates";
 
@@ -14,6 +15,7 @@ export function TodayHeader() {
       <div className="min-w-0">
         <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-hud-dim">{label}</p>
         <h1 className="font-display text-2xl font-semibold tracking-wide">Hoy</h1>
+        <Ornament className="mt-1" />
       </div>
       <SyncIndicator />
     </header>

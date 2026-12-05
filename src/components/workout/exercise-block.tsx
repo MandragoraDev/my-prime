@@ -1,15 +1,16 @@
 "use client";
 
-import { ArrowUpRight, Minus, MoreHorizontal, Pin, Plus, Target } from "lucide-react";
+import { ArrowUpRight, Hourglass, Minus, MoreHorizontal, Pin, Plus, Target } from "lucide-react";
 import { useState } from "react";
 import { ExerciseThumb } from "@/components/gym/exercise-thumb";
 import { Button } from "@/components/ui/button";
 import { confirmAction } from "@/components/ui/confirm";
 import { Select, Textarea } from "@/components/ui/form";
 import { Sheet } from "@/components/ui/sheet";
+import { PlateHint } from "@/components/workout/plate-calculator";
 import { SetRow } from "@/components/workout/set-row";
 import { MUSCLE_GROUP_META, REST_OPTIONS, WEIGHT_MODE_LABEL } from "@/lib/constants";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, formatWeight } from "@/lib/format";
 import type { ActiveExercise } from "@/lib/gym/active";
 import { updateExercise } from "@/lib/gym/exercises";
 import { updateTemplateExercise } from "@/lib/gym/templates";
@@ -27,7 +28,7 @@ export function ExerciseBlock({
   session: WorkoutSession;
   onOpenDetail: () => void;
 }) {
-  const { exercise, sets, suggestion, targets, previous, templateExercise } = item;
+  const { exercise, sets, suggestion, targets, previous, templateExercise, stall } = item;
   const [menuOpen, setMenuOpen] = useState(false);
   const [editingNotes, setEditingNotes] = useState(false);
   const [notes, setNotes] = useState(exercise.pinned_notes ?? "");
@@ -103,6 +104,18 @@ export function ExerciseBlock({
           {suggestion.text}
         </span>
       </div>
+      {stall && (
+        <div className="mt-1.5 flex gap-2 rounded-md border border-dashed border-hud-border px-2 py-1.5 text-xs text-hud-muted">
+          <Hourglass className="mt-0.5 size-3.5 shrink-0 text-hud-accent" aria-hidden />
+          <p>
+            <span className="font-semibold text-hud-text">Estancado: </span>
+            {stall.sessions} sesiones sin superar tu mejor 1RM ({formatNumber(stall.best, 1)} kg). Prueba hoy una descarga con{" "}
+            {formatWeight(stall.deloadWeight)} kg (−10 %) y vuelve a subir, o cambia unas semanas a {targets.repsMax}–
+            {targets.repsMax + 4} reps.
+          </p>
+        </div>
+      )}
+      {exercise.equipment_type === "barbell" && <PlateHint weight={suggestion.weight} />}
 
       <div className="mt-3">
         <div className="grid grid-cols-[2rem_minmax(0,1fr)_4.25rem_3.5rem_2.75rem_2.75rem] gap-1.5 px-1 pb-1 text-center font-mono text-[10px] tracking-wider text-hud-dim uppercase">

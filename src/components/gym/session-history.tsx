@@ -1,19 +1,20 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { CalendarClock, Clock, Sparkles, Trash2, Trophy, Weight } from "lucide-react";
+import { CalendarClock, Clock, Pencil, Sparkles, Trash2, Trophy, Undo2, Weight } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { ExerciseThumb } from "@/components/gym/exercise-thumb";
 import { EmptyState } from "@/components/ui/badges";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { confirmAction } from "@/components/ui/confirm";
+import { Input } from "@/components/ui/form";
 import { Sheet } from "@/components/ui/sheet";
 import { toast } from "@/components/ui/toast";
 import { db } from "@/lib/db/dexie";
 import { alive } from "@/lib/db/repo";
 import { formatDayShort, formatMonthYear, formatTime, localDateOf } from "@/lib/dates";
-import { formatDuration, formatNumber, formatVolume, formatWeight } from "@/lib/format";
-import { deleteSession } from "@/lib/gym/workout";
+import { formatDuration, formatNumber, formatVolume, formatWeight, parseDecimal } from "@/lib/format";
+import { MAX_SET_REPS, MAX_SET_WEIGHT, correctFinishedSession, deleteSession, type SetCorrection } from "@/lib/gym/workout";
 import { cn } from "@/lib/utils";
 import type { Exercise, UUID, WorkoutSession, WorkoutSet } from "@/types/db";
 
@@ -143,6 +144,70 @@ function SessionDetailSheet({ sessionId, onClose }: { sessionId: UUID | null; on
     }
     return { session, groups };
   }, [sessionId]);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<Record<UUID, { weight: string; reps: string }>>({});
+  const [removed, setRemoved] = useState<Set<UUID>>(new Set());
+  const [saving, setSaving] = useState(false);
+
+  const close = () => {
+    setEditing(false);
+    onClose();
+  };
+
+  const startEditing = () => {
+    if (!detail) return;
+    const next: Record<UUID, { weight: string; reps: string }> = {};
+    for (const group of detail.groups) {
+      for (const s of group.sets) next[s.id] = { weight: formatWeight(s.weight), reps: String(s.reps) };
+    }
+    setDraft(next);
+    setRemoved(new Set());
+    setEditing(true);
+  };
+
+  const toggleRemoved = (id: UUID) =>
+    setRemoved((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const invalid = Object.entries(draft).some(([id, v]) => {
+    if (removed.has(id)) return false;
+    const weight = parseDecimal(v.weight);
+    const reps = parseDecimal(v.reps);
+    return weight === null || weight > MAX_SET_WEIGHT || reps === null || !Number.isInteger(reps) || reps < 1 || reps > MAX_SET_REPS;
+  });
+
+  const save = async () => {
+    if (!detail || invalid) return;
+    const corrections: SetCorrection[] = Object.entries(draft)
+      .filter(([id]) => !removed.has(id))
+      .map(([id, v]) => ({ id, weight: parseDecimal(v.weight) ?? 0, reps: parseDecimal(v.reps) ?? 0 }));
+    setSaving(true);
+    try {
+      const result = await correctFinishedSession(detail.session.id, corrections, [...removed]);
+      setEditing(false);
+      if (!result.changed) {
+        toast({ title: "Sin cambios" });
+        return;
+      }
+      const notes = [
+        result.prsGained ? `${result.prsGained} récord${result.prsGained === 1 ? "" : "s"} nuevo${result.prsGained === 1 ? "" : "s"}` : null,
+        result.prsLost ? `${result.prsLost} récord${result.prsLost === 1 ? "" : "s"} retirado${result.prsLost === 1 ? "" : "s"}` : null,
+      ].filter(Boolean);
+      toast({
+        tone: "success",
+        title: "Sesión corregida",
+        description: notes.length ? `Volumen y XP recalculados · ${notes.join(" · ")}` : "Volumen y récords recalculados.",
+      });
+    } catch (error) {
+      toast({ tone: "error", title: error instanceof Error ? error.message : "No se pudo corregir" });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const remove = async () => {
     if (!detail) return;
@@ -155,13 +220,13 @@ function SessionDetailSheet({ sessionId, onClose }: { sessionId: UUID | null; on
     if (!ok) return;
     await deleteSession(detail.session.id);
     toast({ title: "Sesión eliminada" });
-    onClose();
+    close();
   };
 
   return (
     <Sheet
       open={sessionId !== null && !!detail}
-      onClose={onClose}
+      onClose={close}
       title={detail?.session.name ?? "Sesión"}
       description={
         detail
@@ -181,9 +246,52 @@ function SessionDetailSheet({ sessionId, onClose }: { sessionId: UUID | null; on
                   <ExerciseThumb src={exercise?.image_url ?? null} alt="" className="size-9 shrink-0 rounded-md" />
                   <p className="text-sm font-medium">{exercise?.name ?? "Ejercicio eliminado"}</p>
                 </div>
-                <ul className="space-y-1 font-mono text-sm tabular-nums">
+                <ul className={cn("font-mono text-sm tabular-nums", editing ? "space-y-1.5" : "space-y-1")}>
                   {sets.map((s) => {
                     const label = s.set_type === "warmup" ? "W" : String(++working);
+                    if (editing) {
+                      const value = draft[s.id] ?? { weight: "", reps: "" };
+                      const gone = removed.has(s.id);
+                      const set = (patch: Partial<typeof value>) => setDraft((d) => ({ ...d, [s.id]: { ...value, ...patch } }));
+                      return (
+                        <li key={s.id} className="flex items-center gap-2">
+                          <span className={cn("w-5 text-center text-xs", s.set_type === "warmup" ? "text-xp" : "text-hud-dim")}>
+                            {label}
+                          </span>
+                          {gone ? (
+                            <span className="flex-1 text-hud-dim line-through">
+                              {value.weight} kg × {value.reps}
+                            </span>
+                          ) : (
+                            <span className="flex flex-1 items-center gap-1.5">
+                              <Input
+                                inputMode="decimal"
+                                aria-label={`Peso serie ${label}`}
+                                value={value.weight}
+                                onChange={(e) => set({ weight: e.target.value })}
+                                className="h-9 w-20 text-right font-mono"
+                              />
+                              <span className="text-xs text-hud-dim">kg ×</span>
+                              <Input
+                                inputMode="numeric"
+                                aria-label={`Repeticiones serie ${label}`}
+                                value={value.reps}
+                                onChange={(e) => set({ reps: e.target.value })}
+                                className="h-9 w-14 text-right font-mono"
+                              />
+                            </span>
+                          )}
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            onClick={() => toggleRemoved(s.id)}
+                            aria-label={gone ? `Recuperar serie ${label}` : `Quitar serie ${label}`}
+                          >
+                            {gone ? <Undo2 /> : <Trash2 />}
+                          </Button>
+                        </li>
+                      );
+                    }
                     return (
                       <li key={s.id} className="flex items-center gap-3">
                         <span className={cn("w-5 text-center text-xs", s.set_type === "warmup" ? "text-xp" : "text-hud-dim")}>
@@ -203,9 +311,31 @@ function SessionDetailSheet({ sessionId, onClose }: { sessionId: UUID | null; on
             );
           })}
           {detail.session.notes && <p className="text-sm text-hud-muted">{detail.session.notes}</p>}
-          <Button variant="danger" className="w-full" onClick={remove}>
-            <Trash2 /> Eliminar sesión
-          </Button>
+          {editing ? (
+            <>
+              <p className="text-xs text-hud-dim">
+                Al guardar se recalculan el 1RM, el volumen y los récords del ejercicio (también en sesiones posteriores), y su
+                XP.
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <Button onClick={() => setEditing(false)} disabled={saving}>
+                  Cancelar
+                </Button>
+                <Button variant="primary" onClick={() => void save()} disabled={saving || invalid}>
+                  Guardar cambios
+                </Button>
+              </div>
+            </>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <Button onClick={startEditing}>
+                <Pencil /> Corregir series
+              </Button>
+              <Button variant="danger" onClick={remove}>
+                <Trash2 /> Eliminar
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </Sheet>

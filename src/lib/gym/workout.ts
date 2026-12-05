@@ -1,10 +1,11 @@
 import { XP_REWARDS } from "@/lib/constants";
 import { db } from "@/lib/db/dexie";
 import { alive, insertRow, insertRows, softDeleteRows, updateRow, type NewRow } from "@/lib/db/repo";
-import { epley1RM, setVolume, targetsFor } from "@/lib/gym/progression";
+import { epley1RM, setVolume, targetsFor, type SessionBest } from "@/lib/gym/progression";
 import { triggerLinkedEvent } from "@/lib/habits/actions";
 import { round2 } from "@/lib/format";
 import { serialize } from "@/lib/lock";
+import { syncAchievements } from "@/lib/rpg/achievements";
 import { awardXp, loadEffects, refreshProfile, revokeXp } from "@/lib/rpg/xp";
 import { nowIso, toLocalISODate } from "@/lib/utils";
 import type { Attribute, Exercise, TemplateExercise, UUID, WorkoutSession, WorkoutSet } from "@/types/db";
@@ -154,6 +155,25 @@ export interface PreviousPerformance {
   date: string;
   working: WorkoutSet[];
   warmup: WorkoutSet[];
+}
+
+/** Mejor 1RM y peso máximo por sesión terminada con el ejercicio, en orden cronológico. */
+export async function getExerciseHistory(exerciseId: UUID, excludeSessionId: UUID | null): Promise<SessionBest[]> {
+  const sets = await db.workout_sets
+    .where("exercise_id")
+    .equals(exerciseId)
+    .filter((s) => alive(s) && s.session_id !== excludeSessionId && !!s.completed_at && s.set_type === "working")
+    .toArray();
+  const sessions = (await db.workout_sessions.bulkGet([...new Set(sets.map((s) => s.session_id))]))
+    .filter((s): s is WorkoutSession => alive(s) && !!s.finished_at)
+    .sort((a, b) => a.started_at.localeCompare(b.started_at));
+  return sessions.map((session) => {
+    const group = sets.filter((s) => s.session_id === session.id);
+    return {
+      e1rm: Math.max(...group.map((s) => s.estimated_1rm ?? epley1RM(s.weight, s.reps))),
+      topWeight: Math.max(...group.map((s) => s.weight)),
+    };
+  });
 }
 
 /** Series de la última sesión en la que se hizo el ejercicio (para el Ghost Text y la progresión). */
@@ -441,7 +461,176 @@ export function deleteSession(sessionId: UUID): Promise<void> {
     );
     await softDeleteRows("workout_sessions", [sessionId]);
     await refreshProfile();
+    await syncAchievements({ allowRevoke: true });
   });
+}
+
+// ---------------------------------------------------------------------------
+// Corrección de sesiones terminadas
+// ---------------------------------------------------------------------------
+
+export interface SetCorrection {
+  id: UUID;
+  weight: number;
+  reps: number;
+}
+
+export interface CorrectionResult {
+  changed: boolean;
+  prsGained: number;
+  prsLost: number;
+}
+
+/** Límites de una serie corregida a mano (los mismos que admite Postgres). */
+export const MAX_SET_WEIGHT = 2000;
+export const MAX_SET_REPS = 200;
+
+/**
+ * Corrige peso/reps (o borra series) de una sesión ya terminada y recalcula
+ * todo lo que depende de ellas: 1RM estimado, volumen, récords del ejercicio
+ * en orden cronológico (arreglar una serie puede quitar un PR o dárselo a una
+ * sesión posterior) y la XP de esos récords.
+ */
+export function correctFinishedSession(
+  sessionId: UUID,
+  corrections: SetCorrection[],
+  removedIds: UUID[],
+): Promise<CorrectionResult> {
+  return serialize(`session:${sessionId}`, async () => {
+    const session = await db.workout_sessions.get(sessionId);
+    if (!alive(session) || !session.finished_at) throw new Error("Esta sesión ya no existe.");
+
+    const sets = (await sessionSets(sessionId)).filter((s) => s.completed_at);
+    const removed = new Set(removedIds);
+    if (sets.every((s) => removed.has(s.id))) {
+      throw new Error("La sesión necesita al menos una serie. Si sobra entera, elimínala.");
+    }
+
+    const touched = new Set<UUID>();
+    for (const set of sets) {
+      if (!removed.has(set.id)) continue;
+      await softDeleteRows("workout_sets", [set.id]);
+      touched.add(set.exercise_id);
+    }
+    for (const fix of corrections) {
+      const set = sets.find((s) => s.id === fix.id);
+      if (!set || removed.has(set.id)) continue;
+      const weight = round2(fix.weight);
+      const reps = Math.round(fix.reps);
+      if (!(weight >= 0 && weight <= MAX_SET_WEIGHT && reps >= 1 && reps <= MAX_SET_REPS)) {
+        throw new Error("Revisa los valores: peso entre 0 y 2000 kg y de 1 a 200 reps.");
+      }
+      if (set.weight === weight && set.reps === reps) continue;
+      await updateRow("workout_sets", set.id, { weight, reps, estimated_1rm: estimateFor(set, weight, reps) });
+      touched.add(set.exercise_id);
+    }
+    if (touched.size === 0) return { changed: false, prsGained: 0, prsLost: 0 };
+
+    // Volumen de la sesión.
+    const remaining = (await sessionSets(sessionId)).filter((s) => s.completed_at && s.set_type === "working");
+    const exercises = new Map(
+      (await db.exercises.bulkGet([...new Set(remaining.map((s) => s.exercise_id))]))
+        .filter((e): e is Exercise => !!e)
+        .map((e) => [e.id, e]),
+    );
+    const volume = round2(remaining.reduce((sum, s) => sum + setVolume(s, exercises.get(s.exercise_id)), 0));
+    if (volume !== session.total_volume) await updateRow("workout_sessions", sessionId, { total_volume: volume });
+
+    // Récords: XP de las series borradas que eran PR y cadena cronológica de cada ejercicio tocado.
+    let prsLost = 0;
+    for (const set of sets) {
+      if (removed.has(set.id) && set.is_pr) {
+        await revokeXp("pr", set.id);
+        prsLost++;
+      }
+    }
+    const effects = await loadEffects();
+    const affectedSessions = new Set<UUID>([sessionId]);
+    let prsGained = 0;
+    for (const exerciseId of touched) {
+      const result = await rebuildPrChain(exerciseId, effects);
+      prsGained += result.gained;
+      prsLost += result.lost;
+      for (const id of result.sessions) affectedSessions.add(id);
+    }
+    for (const id of affectedSessions) await refreshSessionXp(id);
+    await refreshProfile();
+    await syncAchievements({ allowRevoke: true });
+    return { changed: true, prsGained, prsLost };
+  });
+}
+
+/**
+ * Recalcula los PR de un ejercicio recorriendo las sesiones terminadas en orden:
+ * una sesión tiene PR si su mejor serie supera el mejor 1RM de las anteriores
+ * (la primera vez solo marca la referencia). Otorga o revierte la XP de los PR
+ * que cambian. El entreno en curso se recalcula aparte, con su propio cerrojo.
+ */
+async function rebuildPrChain(
+  exerciseId: UUID,
+  effects: Awaited<ReturnType<typeof loadEffects>>,
+): Promise<{ gained: number; lost: number; sessions: UUID[] }> {
+  const sets = await db.workout_sets
+    .where("exercise_id")
+    .equals(exerciseId)
+    .filter((s) => alive(s) && !!s.completed_at)
+    .toArray();
+  const sessionIds = [...new Set(sets.map((s) => s.session_id))];
+  const sessions = (await db.workout_sessions.bulkGet(sessionIds)).filter(
+    (s): s is WorkoutSession => alive(s) && !!s.finished_at,
+  );
+  sessions.sort((a, b) => a.started_at.localeCompare(b.started_at));
+
+  let best: number | null = null;
+  let gained = 0;
+  let lost = 0;
+  const changedSessions: UUID[] = [];
+  for (const session of sessions) {
+    const group = sets.filter((s) => s.session_id === session.id);
+    const working = group.filter((s) => s.set_type === "working");
+    let prSet: WorkoutSet | null = null;
+    if (best !== null) {
+      for (const s of working) {
+        if (s.estimated_1rm == null || s.estimated_1rm <= best + 0.001) continue;
+        if (!prSet || s.estimated_1rm > (prSet.estimated_1rm ?? 0)) prSet = s;
+      }
+    }
+    for (const s of working) best = Math.max(best ?? 0, s.estimated_1rm ?? epley1RM(s.weight, s.reps));
+
+    for (const s of group) {
+      const shouldBe = s.id === prSet?.id;
+      if (s.is_pr === shouldBe) continue;
+      await updateRow("workout_sets", s.id, { is_pr: shouldBe });
+      if (shouldBe) {
+        await awardXp({ attribute: "STR", base: XP_REWARDS.personalRecord, source_type: "pr", source_id: s.id }, effects);
+        gained++;
+      } else {
+        await revokeXp("pr", s.id);
+        lost++;
+      }
+      if (!changedSessions.includes(session.id)) changedSessions.push(session.id);
+    }
+  }
+
+  const active = await getActiveSession();
+  if (active && sets.some((s) => s.session_id === active.id)) {
+    await serialize(`session:${active.id}`, () => recomputePRs(active.id, exerciseId));
+  }
+  return { gained, lost, sessions: changedSessions };
+}
+
+/** `xp_earned` de la sesión = XP vigente del entreno + la de sus récords. */
+async function refreshSessionXp(sessionId: UUID): Promise<void> {
+  const session = await db.workout_sessions.get(sessionId);
+  if (!alive(session) || !session.finished_at) return;
+  const setIds = (await db.workout_sets.where("session_id").equals(sessionId).filter(alive).toArray()).map((s) => s.id);
+  const entries = await db.xp_ledger
+    .where("[source_type+source_id]")
+    .anyOf([["workout", sessionId], ...setIds.map((id) => ["pr", id])])
+    .filter(alive)
+    .toArray();
+  const total = entries.reduce((sum, e) => sum + e.amount, 0);
+  if (total !== session.xp_earned) await updateRow("workout_sessions", sessionId, { xp_earned: total });
 }
 
 export async function updateSessionNotes(sessionId: UUID, notes: string): Promise<void> {

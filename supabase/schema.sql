@@ -50,10 +50,16 @@ create table if not exists public.profiles (
   int_xp         integer not null default 0 check (int_xp >= 0),
   sta_xp         integer not null default 0 check (sta_xp >= 0),
   wil_xp         integer not null default 0 check (wil_xp >= 0),
+  birth_date     date check (birth_date between '1900-01-01' and '2100-01-01'),  -- memento mori (opcional)
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now(),
   deleted_at     timestamptz
 );
+
+
+-- Bases creadas antes de existir la columna.
+alter table public.profiles add column if not exists birth_date date
+  check (birth_date between '1900-01-01' and '2100-01-01');
 
 
 -- -----------------------------------------------------------------------------
@@ -312,6 +318,23 @@ create table if not exists public.body_weights (
 
 
 -- -----------------------------------------------------------------------------
+-- 13. journal_entries — diario estoico: intención (mañana) y examen (noche).
+-- Una entrada por día y tipo; las respuestas van en jsonb por clave de pregunta.
+-- -----------------------------------------------------------------------------
+
+create table if not exists public.journal_entries (
+  id           uuid primary key default gen_random_uuid(),
+  user_id      uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  entry_date   date not null,
+  kind         text not null check (kind in ('morning', 'evening')),
+  answers      jsonb not null default '{}'::jsonb,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  deleted_at   timestamptz
+);
+
+
+-- -----------------------------------------------------------------------------
 -- Índices de consulta (además de los de sync, creados en el bloque siguiente)
 -- -----------------------------------------------------------------------------
 
@@ -328,6 +351,7 @@ create index if not exists daily_side_quests_quest_idx           on public.daily
 create index if not exists xp_ledger_user_created_idx            on public.xp_ledger (user_id, created_at);
 create index if not exists xp_ledger_user_attribute_created_idx  on public.xp_ledger (user_id, attribute, created_at);
 create index if not exists body_weights_user_measured_idx        on public.body_weights (user_id, measured_on);
+create index if not exists journal_entries_user_date_idx         on public.journal_entries (user_id, entry_date);
 
 
 -- -----------------------------------------------------------------------------
@@ -341,7 +365,7 @@ begin
   foreach t in array array[
     'profiles', 'exercises', 'workout_templates', 'template_exercises', 'workout_sessions',
     'workout_sets', 'habits', 'habit_logs', 'side_quest_catalog', 'daily_side_quests', 'xp_ledger',
-    'body_weights'
+    'body_weights', 'journal_entries'
   ]
   loop
     -- updated_at lo gestiona el servidor (también en INSERT) → cursor fiable para el pull.

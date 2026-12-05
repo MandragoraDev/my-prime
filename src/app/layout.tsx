@@ -3,6 +3,7 @@ import { Cinzel, Geist, Geist_Mono } from "next/font/google";
 import { DbBootstrap } from "@/components/providers/db-bootstrap";
 import { ServiceWorkerRegistrar } from "@/components/providers/service-worker-registrar";
 import { SyncProvider } from "@/components/providers/sync-provider";
+import { AchievementWatcher } from "@/components/rpg/achievement-watcher";
 import { LevelUpWatcher } from "@/components/rpg/level-up-watcher";
 import { ConfirmHost } from "@/components/ui/confirm";
 import { Toaster } from "@/components/ui/toast";
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ServiceWorkerRegistrar />
         {children}
         <LevelUpWatcher />
+        <AchievementWatcher />
         <Toaster />
         <ConfirmHost />
       </body>
