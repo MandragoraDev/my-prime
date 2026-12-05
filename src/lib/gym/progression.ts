@@ -1,0 +1,117 @@
+import { EQUIPMENT_DEFAULTS } from "@/lib/constants";
+import { formatWeight, round2 } from "@/lib/format";
+import type { Exercise, TemplateExercise, WorkoutSet, WorkoutTemplate } from "@/types/db";
+
+/** 1RM estimado (Epley): peso × (1 + reps / 30). */
+export function epley1RM(weight: number, reps: number): number {
+  if (weight <= 0 || reps <= 0) return 0;
+  return round2(weight * (1 + reps / 30));
+}
+
+/** Multiplicador de volumen: con mancuernas el peso es por mano. */
+export function volumeFactor(exercise: Pick<Exercise, "weight_mode"> | undefined): number {
+  return exercise?.weight_mode === "per_hand" ? 2 : 1;
+}
+
+export function setVolume(set: Pick<WorkoutSet, "weight" | "reps">, exercise: Pick<Exercise, "weight_mode"> | undefined): number {
+  return set.weight * set.reps * volumeFactor(exercise);
+}
+
+export interface ProgressionTargets {
+  repsMin: number;
+  repsMax: number;
+  increment: number;
+  restSeconds: number;
+  sets: number;
+}
+
+/** Objetivos del ejercicio: los de la plantilla o, si es un ejercicio suelto, los del material. */
+export function targetsFor(exercise: Exercise | undefined, te: TemplateExercise | undefined): ProgressionTargets {
+  if (te) {
+    return {
+      repsMin: te.target_reps_min,
+      repsMax: te.target_reps_max,
+      increment: te.weight_increment,
+      restSeconds: te.rest_seconds,
+      sets: te.target_sets,
+    };
+  }
+  const d = EQUIPMENT_DEFAULTS[exercise?.equipment_type ?? "machine"];
+  return { repsMin: d.repsMin, repsMax: d.repsMax, increment: d.increment, restSeconds: d.rest, sets: 3 };
+}
+
+export type SuggestionKind = "first" | "increase" | "maintain" | "reach_min" | "bodyweight_up";
+
+export interface ProgressionSuggestion {
+  kind: SuggestionKind;
+  /** Peso propuesto para las series efectivas (null si no hay referencia). */
+  weight: number | null;
+  /** Reps propuestas por defecto. */
+  reps: number;
+  text: string;
+}
+
+/**
+ * Doble progresión (spec §4.A.2): si en la última sesión todas las series
+ * efectivas llegaron al máximo del rango, sube el peso y vuelve al mínimo de
+ * reps; si quedaron dentro del rango, mantiene el peso y busca más reps.
+ */
+export function suggestProgression(previousWorking: WorkoutSet[], targets: ProgressionTargets): ProgressionSuggestion {
+  const { repsMin, repsMax, increment } = targets;
+  if (previousWorking.length === 0) {
+    return {
+      kind: "first",
+      weight: null,
+      reps: repsMin,
+      text: `Primera vez: elige un peso que te permita ${repsMin}–${repsMax} reps`,
+    };
+  }
+
+  const lastWeight = Math.max(...previousWorking.map((s) => s.weight));
+  const allAtMax = previousWorking.every((s) => s.reps >= repsMax);
+  const allAtMin = previousWorking.every((s) => s.reps >= repsMin);
+
+  if (allAtMax) {
+    if (lastWeight === 0) {
+      return {
+        kind: "bodyweight_up",
+        weight: 0,
+        reps: repsMax + 1,
+        text: `Rango dominado: añade lastre o supera ${repsMax} reps`,
+      };
+    }
+    const next = round2(lastWeight + increment);
+    return { kind: "increase", weight: next, reps: repsMin, text: `Subir a ${formatWeight(next)} kg × ${repsMin} reps` };
+  }
+
+  if (allAtMin) {
+    return {
+      kind: "maintain",
+      weight: lastWeight,
+      reps: repsMin,
+      text: `Mantener ${formatWeight(lastWeight)} kg y superar reps anteriores`,
+    };
+  }
+
+  return {
+    kind: "reach_min",
+    weight: lastWeight,
+    reps: repsMin,
+    text: `Mantener ${formatWeight(lastWeight)} kg y llegar a ${repsMin} reps en todas`,
+  };
+}
+
+/**
+ * Cola rotativa: la rutina siguiente a la del último entreno terminado (por
+ * `order_index`); tras la última vuelve a la primera.
+ */
+export function nextTemplate(
+  templates: WorkoutTemplate[],
+  lastTemplateId: string | null,
+): WorkoutTemplate | null {
+  const active = templates.filter((t) => !t.deleted_at && t.is_active).sort((a, b) => a.order_index - b.order_index);
+  if (active.length === 0) return null;
+  const last = lastTemplateId ? templates.find((t) => t.id === lastTemplateId) : undefined;
+  if (!last) return active[0];
+  return active.find((t) => t.order_index > last.order_index) ?? active[0];
+}

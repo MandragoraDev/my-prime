@@ -1,0 +1,273 @@
+"use client";
+
+import { Check, Flame, Link2, Minus, MoreHorizontal, Pencil, Snowflake } from "lucide-react";
+import { useState } from "react";
+import { HabitFormSheet } from "@/components/habits/habit-form";
+import { AttributeBadge } from "@/components/ui/badges";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/form";
+import { ProgressBar } from "@/components/ui/progress-bar";
+import { Sheet } from "@/components/ui/sheet";
+import { toast } from "@/components/ui/toast";
+import { ATTRIBUTE_META } from "@/lib/constants";
+import { addDays } from "@/lib/dates";
+import { haptic } from "@/lib/feedback";
+import { formatNumber, parseDecimal } from "@/lib/format";
+import {
+  freezeHabit,
+  incrementHabit,
+  setHabitValue,
+  toggleBinaryHabit,
+  type HabitChangeResult,
+} from "@/lib/habits/actions";
+import { formatStreak, isFlexible, type Streak } from "@/lib/habits/schedule";
+import { cn } from "@/lib/utils";
+import type { Habit, HabitLog, ISODate } from "@/types/db";
+
+export interface HabitRowData {
+  habit: Habit;
+  log: HabitLog | undefined;
+  yesterdayLog: HabitLog | undefined;
+  yesterdayScheduled: boolean;
+  streak: Streak;
+  week: { done: number; target: number } | null;
+  freezesLeft: number;
+  freezesLeftYesterday: number;
+}
+
+/** Avisa de la XP ganada (y del bono diario si se acaba de conseguir). */
+export function announce(habit: Habit, result: HabitChangeResult) {
+  if (result.completedNow) {
+    haptic("success");
+    toast({ tone: "xp", title: `${habit.name} completado`, description: `+${result.xpDelta} XP ${habit.attribute}` });
+  } else {
+    haptic("tap");
+  }
+  if (result.bonusXp) {
+    toast({ tone: "xp", title: "¡Todas las Main Quests del día!", description: `Bono +${result.bonusXp} XP WIL` });
+  }
+}
+
+export function HabitRow({ data, today }: { data: HabitRowData; today: ISODate }) {
+  const { habit, log, streak, week } = data;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const completed = !!log?.completed;
+  const frozen = !!log?.is_frozen && !completed;
+  const value = log?.current_value ?? 0;
+  const color = ATTRIBUTE_META[habit.attribute].color;
+  const weeklyDone = week ? week.done >= week.target : false;
+
+  const run = async (action: () => Promise<HabitChangeResult>) => {
+    try {
+      announce(habit, await action());
+    } catch (error) {
+      console.error(error);
+      toast({ tone: "error", title: "No se pudo guardar" });
+    }
+  };
+
+  const meta = (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-hud-dim">
+      <AttributeBadge attribute={habit.attribute} />
+      {streak.count > 0 && (
+        <span className="inline-flex items-center gap-0.5 font-mono text-attr-str-alt">
+          <Flame className="size-3" aria-hidden />
+          {formatStreak(streak)}
+        </span>
+      )}
+      {week && (
+        <span className={cn("font-mono", weeklyDone && "text-buff")}>
+          {week.done}/{week.target} esta semana
+        </span>
+      )}
+      {frozen && (
+        <span className="inline-flex items-center gap-0.5 text-frost">
+          <Snowflake className="size-3" aria-hidden /> Congelado
+        </span>
+      )}
+      <span className="font-mono text-xp/80">+{habit.xp_reward} XP</span>
+    </span>
+  );
+
+  return (
+    <li
+      className={cn(
+        "rounded-xl border bg-hud-panel transition-colors",
+        completed ? "border-buff/40" : frozen ? "border-frost/30" : "border-hud-border",
+        (frozen || (weeklyDone && !completed)) && "opacity-70",
+      )}
+    >
+      <div className="flex items-center gap-3 p-3">
+        {habit.type === "binary" && (
+          <button
+            type="button"
+            onClick={() => void run(() => toggleBinaryHabit(habit, today))}
+            aria-pressed={completed}
+            aria-label={completed ? `Desmarcar ${habit.name}` : `Completar ${habit.name}`}
+            className={cn(
+              "grid size-9 shrink-0 place-items-center rounded-full border-2 transition-all",
+              completed ? "border-transparent text-hud-bg" : "border-hud-border hover:border-hud-dim",
+            )}
+            style={completed ? { backgroundColor: color } : undefined}
+          >
+            {completed && <Check className="size-5" strokeWidth={3} />}
+          </button>
+        )}
+        {habit.type === "linked" && (
+          <span
+            className={cn(
+              "grid size-9 shrink-0 place-items-center rounded-full border-2",
+              completed ? "border-transparent text-hud-bg" : "border-dashed border-hud-border text-hud-dim",
+            )}
+            style={completed ? { backgroundColor: color } : undefined}
+            aria-label={completed ? "Completado automáticamente" : "Se completa al terminar un entreno"}
+          >
+            {completed ? <Check className="size-5" strokeWidth={3} /> : <Link2 className="size-4" />}
+          </span>
+        )}
+        {habit.type === "quantitative" && (
+          <span
+            className={cn(
+              "grid size-9 shrink-0 place-items-center rounded-full border-2 font-mono text-[10px] font-semibold",
+              completed ? "border-transparent text-hud-bg" : "border-hud-border text-hud-muted",
+            )}
+            style={completed ? { backgroundColor: color } : undefined}
+            aria-hidden
+          >
+            {completed ? <Check className="size-5" strokeWidth={3} /> : `${Math.min(99, Math.floor((value / (habit.target_value || 1)) * 100))}%`}
+          </span>
+        )}
+
+        <div className="min-w-0 flex-1">
+          <p className={cn("truncate font-medium", completed && "text-hud-muted line-through decoration-hud-dim/60")}>{habit.name}</p>
+          <div className="mt-1">{meta}</div>
+          {habit.type === "linked" && !completed && (
+            <p className="mt-1 text-[11px] text-hud-dim">Se completa al terminar un entreno.</p>
+          )}
+        </div>
+
+        <Button size="icon-sm" variant="ghost" onClick={() => setMenuOpen(true)} aria-label={`Opciones de ${habit.name}`}>
+          <MoreHorizontal />
+        </Button>
+      </div>
+
+      {habit.type === "quantitative" && (
+        <div className="px-3 pb-3">
+          <div className="flex items-baseline justify-between text-xs">
+            <span className="font-mono tabular-nums">
+              {formatNumber(value, 1)} / {formatNumber(habit.target_value ?? 0, 1)} {habit.unit}
+            </span>
+          </div>
+          <ProgressBar className="mt-1.5" value={value / (habit.target_value || 1)} color={color} label={`Progreso de ${habit.name}`} />
+          <div className="mt-2.5 flex gap-1.5">
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={value <= 0}
+              onClick={() => void run(() => incrementHabit(habit, today, -(habit.quick_increments[0] ?? 1)))}
+              aria-label={`Restar ${habit.quick_increments[0] ?? 1}`}
+            >
+              <Minus />
+            </Button>
+            {(habit.quick_increments.length ? habit.quick_increments : [1]).map((inc) => (
+              <Button key={inc} size="sm" className="flex-1 font-mono" onClick={() => void run(() => incrementHabit(habit, today, inc))}>
+                +{formatNumber(inc, 1)}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={habit.name}>
+        <HabitMenu
+          data={data}
+          today={today}
+          onEdit={() => {
+            setMenuOpen(false);
+            setEditing(true);
+          }}
+          onDone={() => setMenuOpen(false)}
+        />
+      </Sheet>
+      <HabitFormSheet open={editing} onClose={() => setEditing(false)} habit={habit} />
+    </li>
+  );
+}
+
+function HabitMenu({
+  data,
+  today,
+  onEdit,
+  onDone,
+}: {
+  data: HabitRowData;
+  today: ISODate;
+  onEdit: () => void;
+  onDone: () => void;
+}) {
+  const { habit, log, yesterdayLog, yesterdayScheduled } = data;
+  const [exact, setExact] = useState(log ? String(log.current_value) : "");
+  const completed = !!log?.completed;
+  const frozen = !!log?.is_frozen;
+  const yesterday = addDays(today, -1);
+  const canFreezeYesterday =
+    yesterdayScheduled && !isFlexible(habit) && !yesterdayLog?.completed && !yesterdayLog?.is_frozen && data.freezesLeftYesterday > 0;
+
+  const freeze = async (date: ISODate, value: boolean) => {
+    await freezeHabit(habit, date, value);
+    haptic("tap");
+    toast({ title: value ? "Día congelado: tu racha está a salvo" : "Congelación retirada" });
+    onDone();
+  };
+
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-hud-muted">
+        Congelaciones restantes este mes: <span className="font-mono text-hud-text">{data.freezesLeft}</span> de {habit.freezes_per_month}
+      </p>
+
+      {!completed &&
+        (frozen ? (
+          <Button className="w-full" onClick={() => void freeze(today, false)}>
+            <Snowflake /> Descongelar hoy
+          </Button>
+        ) : (
+          <Button className="w-full" disabled={data.freezesLeft === 0} onClick={() => void freeze(today, true)}>
+            <Snowflake /> Congelar hoy (día de descanso)
+          </Button>
+        ))}
+      {canFreezeYesterday && (
+        <Button className="w-full" variant="outline" onClick={() => void freeze(yesterday, true)}>
+          <Snowflake /> Congelar ayer para salvar la racha
+        </Button>
+      )}
+
+      {habit.type === "quantitative" && (
+        <div className="flex gap-2">
+          <Input
+            inputMode="decimal"
+            value={exact}
+            onChange={(e) => setExact(e.target.value)}
+            aria-label={`Valor de hoy (${habit.unit ?? ""})`}
+            placeholder={`Valor de hoy (${habit.unit ?? ""})`}
+          />
+          <Button
+            onClick={async () => {
+              const v = parseDecimal(exact);
+              if (v === null) return;
+              announce(habit, await setHabitValue(habit, today, v));
+              onDone();
+            }}
+          >
+            Fijar
+          </Button>
+        </div>
+      )}
+
+      <Button variant="ghost" className="w-full" onClick={onEdit}>
+        <Pencil /> Editar hábito
+      </Button>
+    </div>
+  );
+}

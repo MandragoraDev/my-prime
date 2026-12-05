@@ -1,0 +1,24 @@
+import type { ReactNode } from "react";
+
+export function PageHeader({
+  eyebrow,
+  title,
+  children,
+}: {
+  eyebrow?: string;
+  title: string;
+  /** Acciones alineadas a la derecha. */
+  children?: ReactNode;
+}) {
+  return (
+    <header className="mb-5 flex items-end justify-between gap-3">
+      <div>
+        {eyebrow && (
+          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-hud-dim">{eyebrow}</p>
+        )}
+        <h1 className="font-display text-2xl font-semibold tracking-wide">{title}</h1>
+      </div>
+      {children}
+    </header>
+  );
+}

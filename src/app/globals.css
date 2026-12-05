@@ -1,0 +1,148 @@
+@import "tailwindcss";
+
+/*
+ * Tema «Estoa» (modo oscuro único): piedra cálida, mármol y bronce.
+ * Colores apagados y sin brillos de neón; los atributos conservan su tono
+ * semántico (rojo, verde, azul, dorado, morado) en versión terrosa.
+ * Paleta generada en OKLCH y validada con el skill dataviz sobre #161513.
+ * Cada token genera utilidades: --color-hud-panel → bg-hud-panel, border-hud-panel…
+ * Los hex de atributos y rarezas se repiten en src/lib/constants.ts (SVG/gráficas).
+ */
+@theme {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  /* Capitales romanas para títulos (nombre del personaje, cabeceras de página). */
+  --font-display: var(--font-cinzel);
+
+  /* Superficies: piedra basáltica cálida */
+  --color-hud-bg: #0d0c0a;
+  --color-hud-panel: #161513;
+  --color-hud-raised: #201e1b;
+  --color-hud-border: #2e2b27;
+
+  /* Texto: mármol / hueso */
+  --color-hud-text: #e8e4dc;
+  --color-hud-muted: #ada79d;
+  --color-hud-dim: #857f76;
+
+  /* Acento de interfaz (navegación, foco, acciones primarias): bronce */
+  --color-hud-accent: #cea17a;
+
+  /* Atributos */
+  --color-attr-str: #c15f4d;
+  --color-attr-str-alt: #d48b52;
+  --color-attr-agi: #75a869;
+  --color-attr-int: #518fc2;
+  --color-attr-sta: #bf9840;
+  --color-attr-wil: #985a96;
+
+  /* Rareza de Side Quests */
+  --color-rarity-common: #75a869;
+  --color-rarity-rare: #518fc2;
+  --color-rarity-epic: #985a96;
+
+  /* Estados RPG */
+  --color-buff: #75a869;
+  --color-debuff: #d87a6e;
+  --color-xp: #e3b667;
+  --color-xp-light: #f3dba9;
+  --color-xp-deep: #c18434;
+  --color-rested-from: #518fc2;
+  --color-rested-to: #985a96;
+  --color-rested-text: #be92c8;
+  /* Racha congelada */
+  --color-frost: #a4c3d3;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: var(--color-hud-bg);
+    color: var(--color-hud-text);
+    overscroll-behavior-y: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-hud-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Barra de XP en estado "Rested" (Racha Imparable): degradado azul → morado que fluye despacio. */
+.rested-bar {
+  background-image: linear-gradient(90deg, var(--color-rested-from), var(--color-rested-to), var(--color-rested-from));
+  background-size: 200% 100%;
+  animation: rested-flow 8s linear infinite;
+}
+
+@keyframes rested-flow {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+
+/* Personaje en pixel art: respira (el torso baja 1 px de la rejilla) y parpadea. */
+.hero-breathe {
+  animation: hero-breathe 1.8s step-end infinite;
+}
+
+.hero-blink {
+  opacity: 0;
+  animation: hero-blink 5s step-end infinite;
+}
+
+@keyframes hero-breathe {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(1px);
+  }
+}
+
+@keyframes hero-blink {
+  0%,
+  94%,
+  98%,
+  100% {
+    opacity: 0;
+  }
+  95% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rested-bar,
+  .hero-breathe,
+  .hero-blink {
+    animation: none;
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@layer base {
+  /* Inputs numéricos sin flechas: en el gym se escribe con el teclado del móvil. */
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
+}
