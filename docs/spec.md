@@ -112,6 +112,7 @@ Actúa como un Arquitecto de Software Senior, Ingeniero Full-Stack y Diseñador 
      2. *Misión Contextual:* Si el usuario tiene entreno pendiente hoy, elige una misión con `context = 'gym_day'`; si no, `home` o `any`.
      3. *Comodín Sorpresa:* Selección aleatoria evitando repetir misiones de los últimos 7 días (con baja probabilidad de tirar una `epic`).
    - **Reroll:** 1 cambio gratuito por día para reemplazar una Side Quest no completada por otra de la misma rareza.
+4. **Hábitos repetidos:** si hay dos hábitos vivos con el mismo nombre (sin distinguir mayúsculas, tildes ni espacios), tipo, unidad y evento, Main Quests muestra un aviso con **Fusionar**. Se conserva la copia con más días completados (o la más antigua), recibe los registros de las demás y, si dos copias tienen registro el mismo día, se queda el mejor (completado > congelado > mayor valor) y se revierte la XP del otro. El botón «Crear hábito» ignora el doble toque.
 
 ### MÓDULO C: MOTOR RPG (XP, NIVELES, CLASES Y BUFFS)
 

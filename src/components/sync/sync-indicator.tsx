@@ -15,6 +15,7 @@ const PHASE: Record<SyncPhase, { icon: LucideIcon; label: string; tone: string }
   offline: { icon: CloudOff, label: "Sin conexión: los cambios se guardan en local", tone: "text-xp" },
   error: { icon: CloudAlert, label: "Error de sincronización", tone: "text-debuff" },
   blocked: { icon: CloudAlert, label: "Sincronización bloqueada", tone: "text-debuff" },
+  needs_choice: { icon: CloudAlert, label: "Elige cómo unir tus datos con la cuenta", tone: "text-xp" },
 };
 
 /** Icono compacto del estado de sync; lleva a Ajustes. */

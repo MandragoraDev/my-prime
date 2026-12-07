@@ -33,4 +33,5 @@ PWA personal offline-first: gym + hábitos + RPG estilo WoW. La especificación 
 - El catálogo base usa ids globales: solo un usuario puede poseerlo (app de un solo usuario).
 - Pull por tabla con cursor `(updated_at, id)` en `meta` (`sync_cursor:<tabla>`) y un solape de 60 s; las filas pendientes en `sync_queue` no se sobrescriben.
 - La base local queda ligada a la primera cuenta que sincroniza (`meta.sync_user`); otra cuenta → estado `blocked`.
+- Primer enlace con datos de usuario en local (cola) **y** en el servidor → estado `needs_choice`: no se mezcla hasta que el usuario elige combinar (`meta.sync_merge_approved`) o borrar lo local.
 - La XP que llega por pull se marca como vista (`meta.seen_levels`) para no celebrar subidas de nivel de otro dispositivo.

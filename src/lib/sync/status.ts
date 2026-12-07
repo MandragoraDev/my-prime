@@ -18,7 +18,9 @@ export type SyncPhase =
   | "offline"
   | "error"
   /** La base local pertenece a otra cuenta: no se sincroniza para no mezclar datos. */
-  | "blocked";
+  | "blocked"
+  /** Primer enlace con datos aquí y en la cuenta: espera a que el usuario elija combinar o quedarse con los de la cuenta. */
+  | "needs_choice";
 
 export interface SyncState {
   phase: SyncPhase;

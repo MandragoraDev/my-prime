@@ -4,6 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { CheckCircle2, ListChecks, Plus, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { DuplicateHabitsNotice } from "@/components/habits/duplicate-habits-notice";
 import { HabitFormSheet } from "@/components/habits/habit-form";
 import { HabitRow, type HabitRowData } from "@/components/habits/habit-row";
 import { EmptyState, Eyebrow } from "@/components/ui/badges";
@@ -15,6 +16,7 @@ import { db } from "@/lib/db/dexie";
 import { alive } from "@/lib/db/repo";
 import { addDays } from "@/lib/dates";
 import { dailyBonusSourceId } from "@/lib/habits/actions";
+import { findDuplicateHabits } from "@/lib/habits/duplicates";
 import {
   dayCompletion,
   freezesLeft,
@@ -58,6 +60,7 @@ export function MainQuests() {
     return {
       rows,
       total: habits.length,
+      duplicates: findDuplicateHabits(habits),
       completion: dayCompletion(habits, index, today),
       bonusEarned: await hasXpFrom("bonus", dailyBonusSourceId(today)),
     };
@@ -95,6 +98,8 @@ export function MainQuests() {
           </Link>
         </div>
       </div>
+
+      <DuplicateHabitsNotice groups={data.duplicates} />
 
       {completion.scheduled > 0 && (
         <div className="mb-3 flex items-center gap-3">

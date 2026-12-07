@@ -63,6 +63,8 @@ const PULL_PAGE = 1000;
 const PULL_OVERLAP_MS = 60_000;
 
 const USER_KEY = "sync_user";
+/** Cuenta (user id) para la que el usuario aprobó combinar los datos de este dispositivo. */
+const MERGE_APPROVED_KEY = "sync_merge_approved";
 const LAST_SYNC_KEY = "sync_last_at";
 const cursorKey = (table: SyncedTableName) => `sync_cursor:${table}`;
 
@@ -372,6 +374,60 @@ async function uploadLocalImages(supabase: SupabaseClient, userId: UUID): Promis
 }
 
 // ---------------------------------------------------------------------------
+// Primer enlace
+// ---------------------------------------------------------------------------
+
+/** Tablas que delatan que alguien ya usaba Prime (no se cuentan catálogo, perfil ni misiones del día). */
+const USER_DATA_TABLES: SyncedTableName[] = [
+  "habits",
+  "habit_logs",
+  "workout_templates",
+  "workout_sessions",
+  "body_weights",
+  "journal_entries",
+];
+
+async function hasLocalUserData(): Promise<boolean> {
+  const tables = new Set<string>(USER_DATA_TABLES);
+  return (await db.sync_queue.filter((entry) => tables.has(entry.table)).count()) > 0;
+}
+
+async function hasRemoteUserData(supabase: SupabaseClient, userId: UUID): Promise<boolean> {
+  for (const table of USER_DATA_TABLES) {
+    const { data, error, status } = await supabase
+      .from(table)
+      .select("id")
+      .eq("user_id", userId)
+      .is("deleted_at", null)
+      .limit(1);
+    if (error) {
+      if (isNetworkFailure(status, error.message)) throw new NetworkError(error.message);
+      if (isMissingTable(error)) continue;
+      throw new Error(`${table}: ${error.message}`);
+    }
+    if ((data?.length ?? 0) > 0) return true;
+  }
+  return false;
+}
+
+/**
+ * Antes del primer enlace: si este dispositivo y la cuenta tienen datos, no se
+ * mezclan sin preguntar (el mismo hábito creado en los dos acabaría repetido).
+ */
+async function needsMergeChoice(supabase: SupabaseClient, userId: UUID): Promise<boolean> {
+  if ((await db.meta.get(MERGE_APPROVED_KEY))?.value === userId) return false;
+  return (await hasLocalUserData()) && (await hasRemoteUserData(supabase, userId));
+}
+
+/** El usuario elige combinar lo de este dispositivo con lo de la cuenta. */
+export async function approveMerge(): Promise<void> {
+  const { userId } = getSyncState();
+  if (!userId) return;
+  await db.meta.put({ key: MERGE_APPROVED_KEY, value: userId });
+  await requestSync();
+}
+
+// ---------------------------------------------------------------------------
 // Ciclo completo
 // ---------------------------------------------------------------------------
 
@@ -408,7 +464,13 @@ async function syncOnce(): Promise<void> {
 
   setSyncState({ phase: "syncing", error: null });
   try {
-    if (owner !== userId) await bootstrap(supabase, userId);
+    if (owner !== userId) {
+      if (await needsMergeChoice(supabase, userId)) {
+        setSyncState({ phase: "needs_choice" });
+        return;
+      }
+      await bootstrap(supabase, userId);
+    }
     await uploadLocalImages(supabase, userId);
 
     let rejected = 0;

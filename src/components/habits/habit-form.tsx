@@ -1,7 +1,7 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { confirmAction } from "@/components/ui/confirm";
 import { Field, Input, Segmented, Stepper, Switch, ToggleChip } from "@/components/ui/form";
@@ -72,6 +72,8 @@ function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
     },
   );
   const [increments, setIncrements] = useState(draft.quick_increments.join(", "));
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const set = <K extends keyof HabitDraft>(key: K, value: HabitDraft[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
   const setType = (type: HabitType) =>
@@ -120,10 +122,19 @@ function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
             ? { times_per_week: draft.frequency_config.times_per_week ?? 3 }
             : {},
     };
-    if (habit) await updateHabit(habit.id, data);
-    else await createHabit(data);
-    toast({ tone: "success", title: habit ? "Hábito actualizado" : "Hábito creado" });
-    onClose();
+    // Un doble toque no debe crear el hábito dos veces.
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      if (habit) await updateHabit(habit.id, data);
+      else await createHabit(data);
+      toast({ tone: "success", title: habit ? "Hábito actualizado" : "Hábito creado" });
+      onClose();
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   };
 
   const remove = async () => {
@@ -293,7 +304,7 @@ function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
             <Trash2 />
           </Button>
         )}
-        <Button variant="primary" size="lg" className="flex-1" onClick={save}>
+        <Button variant="primary" size="lg" className="flex-1" onClick={() => void save()} disabled={saving}>
           {habit ? "Guardar cambios" : "Crear hábito"}
         </Button>
       </div>

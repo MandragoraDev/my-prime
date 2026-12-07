@@ -15,6 +15,7 @@ Especificación completa: [docs/spec.md](docs/spec.md).
 | 4 | Sincronización Dexie ↔ Supabase, cuenta, PWA instalable con service worker offline | ✅ (sync sin probar aún contra un proyecto Supabase real) |
 | 4.1 | Peso corporal (pesaje de los lunes), fuerza relativa automática, totales semanales de actividad (flexiones, cuerda, correr) | ✅ |
 | 4.2 | Corregir sesiones terminadas, calculadora de discos, aviso de estancamiento, examen semanal, hazañas, máxima del día, diario estoico, memento mori, sonido de cuenco y textura de piedra | ✅ |
+| 4.3 | Fusionar hábitos repetidos, protección contra doble toque y elección «combinar / usar la cuenta» al enlazar un dispositivo con datos | ✅ |
 
 ## Stack
 
@@ -45,6 +46,7 @@ Sin variables de entorno la app funciona en **modo solo-local**: el catálogo ba
 - **Push**: sube la cola en orden padre → hijo (por las FKs) con `upsert` por `id`. Una fila rechazada (CHECK, RLS…) no bloquea al resto: queda en la cola y se muestra el error en Ajustes.
 - **Pull**: por tabla, filas con `updated_at` posterior al cursor guardado (`meta.sync_cursor:<tabla>`), paginadas por `(updated_at, id)`. Las filas con cambios locales pendientes no se sobrescriben.
 - **Primer enlace**: se adopta el perfil que creó el servidor (conservando nombre/avatar si los personalizaste) y se asegura el catálogo base en el servidor.
+  - Si este dispositivo **y** la cuenta ya tienen datos (hábitos, registros, rutinas, sesiones, pesajes o diario), la sync se detiene y Ajustes pregunta: **Usar los de la cuenta** (borra lo local y descarga la cuenta) o **Combinar ambos** (suma los dos; lo creado en ambos queda repetido). Los hábitos repetidos se pueden fusionar desde Hoy.
 - **Disparadores**: al abrir, al iniciar sesión, al recuperar conexión, al volver a la app, cada 5 min y 3 s después de cada cambio.
 - La base local queda ligada a la primera cuenta que sincroniza. Entrar con otra cuenta bloquea la sync hasta borrar los datos locales (Ajustes → Datos).
 
