@@ -1,6 +1,41 @@
-# Prime · Personal OS
+<div align="center">
 
-PWA personal que une **gimnasio con sobrecarga progresiva**, **hábitos (Main Quests) y retos diarios (Side Quests)** y una **hoja de personaje RPG** estilo World of Warcraft. Offline-first: todo se lee y escribe en IndexedDB y se respalda en Supabase.
+# ⚔️ Prime · Personal OS
+
+**Tu gimnasio y tus hábitos, convertidos en un RPG.**<br>
+Entrenas, cumples hábitos, ganas XP y tu personaje pixel art sube de nivel. Funciona sin internet.
+
+<img src="docs/capturas/demo.gif" width="270" alt="Recorrido por Prime: hoja de personaje, pantalla de hoy, progreso y gimnasio">
+
+![Next.js](https://img.shields.io/badge/Next.js_16-0d0c0a?style=flat-square&logo=nextdotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-0d0c0a?style=flat-square&logo=typescript&logoColor=cea17a)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_4-0d0c0a?style=flat-square&logo=tailwindcss&logoColor=cea17a)
+![Supabase](https://img.shields.io/badge/Supabase-0d0c0a?style=flat-square&logo=supabase&logoColor=cea17a)
+![PWA](https://img.shields.io/badge/PWA-offline--first-0d0c0a?style=flat-square&labelColor=cea17a)
+
+</div>
+
+## Qué hace
+
+- 🏋️ **Gimnasio:** rutinas que rotan solas, progresión de peso, récords y descansos.
+- 📜 **Hábitos y retos:** misiones principales y un tablón de retos diarios, con rachas.
+- 🛡️ **Personaje:** cinco atributos que suben según lo que haces en la vida real. Si dejas de leer, tu personaje lo nota.
+- 📈 **Progreso:** fuerza estimada, volumen, peso corporal y mapa muscular.
+- 📴 **Sin internet:** todo se guarda en tu dispositivo y, si quieres, se respalda en la nube.
+
+| Hoy | Personaje | Progreso | Gimnasio |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/capturas/hoy.png" width="190" alt="Pantalla de hoy"> | <img src="docs/capturas/personaje.png" width="190" alt="Hoja de personaje"> | <img src="docs/capturas/progreso.png" width="190" alt="Gráficas de progreso"> | <img src="docs/capturas/gym.png" width="190" alt="Rutinas de gimnasio"> |
+
+<sub>Las capturas usan datos de ejemplo.</sub>
+
+## Lo interesante por dentro
+
+- **Offline-first de verdad:** la app lee y escribe siempre en IndexedDB. Una cola sube los cambios a Supabase cuando hay conexión, y una fila rechazada no bloquea al resto.
+- **Dos dispositivos con datos distintos:** la sincronización se detiene y pregunta si combinar o reemplazar, en vez de perder información en silencio.
+- **XP basada en un registro:** los niveles se calculan sumando un historial de movimientos, así que siempre se pueden reconstruir.
+
+---
 
 Especificación completa: [docs/spec.md](docs/spec.md).
 
