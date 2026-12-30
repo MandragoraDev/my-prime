@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   description: "Personal OS: gimnasio, hábitos y progreso RPG.",
   applicationName: "Prime",
   appleWebApp: { capable: true, title: "Prime", statusBarStyle: "black-translucent" },
-  icons: { apple: "/icons/apple-touch-icon.png" },
+  icons: { apple: "/icons/casco-apple-180.png" },
   formatDetection: { telephone: false },
 };
 
