@@ -47,6 +47,10 @@ export default function PrivacyPage() {
             Las fotos de tus ejercicios tienen un enlace largo e imposible de adivinar en la práctica, pero quien tenga ese
             enlace exacto puede abrirlas sin cuenta.
           </p>
+          <p>
+            Si envías un comentario por WhatsApp, MandragoraDev recibe tu número y lo que escribas, además de la versión de
+            Prime y el tipo de dispositivo que aparecen en el mensaje.
+          </p>
           <p>Prime no tiene anuncios ni vende tus datos.</p>
         </Section>
         <Section title="Cómo borrarlo">
