@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { ATTRIBUTE_META, RARITY_META } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { Attribute, Rarity } from "@/types/db";
@@ -44,7 +44,16 @@ export function XpBadge({ amount, className }: { amount: number; className?: str
 
 export function Eyebrow({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <p className={cn("font-mono text-[11px] uppercase tracking-[0.2em] text-hud-dim", className)}>{children}</p>
+    <p className={cn("font-display text-xs font-semibold tracking-wider text-hud-muted", className)}>{children}</p>
+  );
+}
+
+/** Título de sección en la letra romana de la marca. */
+export function SectionTitle({ children, className, ...props }: ComponentProps<"h2">) {
+  return (
+    <h2 className={cn("font-display text-lg leading-tight font-semibold tracking-wide", className)} {...props}>
+      {children}
+    </h2>
   );
 }
 

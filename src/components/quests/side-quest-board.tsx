@@ -4,7 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Dices, ScrollText } from "lucide-react";
 import { useEffect } from "react";
-import { AttributeBadge, Eyebrow, RarityBadge } from "@/components/ui/badges";
+import { AttributeBadge, RarityBadge, SectionTitle } from "@/components/ui/badges";
 import { toast } from "@/components/ui/toast";
 import { useToday } from "@/hooks/use-clock";
 import { ATTRIBUTE_META, QUEST_CONTEXT_LABEL, RARITY_META } from "@/lib/constants";
@@ -64,9 +64,9 @@ export function SideQuestBoard() {
 
   return (
     <section>
-      <div className="mb-2 flex items-end justify-between">
+      <div className="mb-2 flex items-end justify-between gap-2">
         <div>
-          <Eyebrow>Tablón de Side Quests</Eyebrow>
+          <SectionTitle>Side Quests</SectionTitle>
           <p className="text-sm text-hud-muted">Misiones de hoy</p>
         </div>
         {data && (

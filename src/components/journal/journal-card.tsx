@@ -3,7 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { Check, Moon, NotebookPen, Sunrise } from "lucide-react";
 import { useState } from "react";
-import { Eyebrow } from "@/components/ui/badges";
+import { SectionTitle } from "@/components/ui/badges";
 import { Button } from "@/components/ui/button";
 import { Field, Textarea } from "@/components/ui/form";
 import { Sheet } from "@/components/ui/sheet";
@@ -37,10 +37,8 @@ export function JournalCard() {
     <section className="rounded-xl border border-hud-border bg-hud-panel p-3.5" aria-labelledby="journal-title">
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>
-          <Eyebrow>Diario estoico</Eyebrow>
-          <h2 id="journal-title" className="font-semibold">
-            Mañana y noche
-          </h2>
+          <SectionTitle id="journal-title">Diario estoico</SectionTitle>
+          <p className="text-sm text-hud-muted">Mañana y noche</p>
         </div>
         <Button size="sm" variant="ghost" onClick={() => setHistory(true)}>
           <NotebookPen aria-hidden /> Entradas

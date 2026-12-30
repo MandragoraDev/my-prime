@@ -27,7 +27,7 @@ export function WorkoutRecapView({ recap, onClose }: { recap: WorkoutRecap; onCl
         >
           <Trophy className="size-8 text-xp" aria-hidden />
         </motion.div>
-        <p className="mt-3 font-mono text-[11px] tracking-[0.3em] text-hud-dim uppercase">Entreno completado</p>
+        <p className="mt-3 font-display text-xs font-semibold tracking-wider text-hud-muted">Entreno completado</p>
         <h1 className="mt-1 font-display text-2xl font-semibold tracking-wide">{recap.name}</h1>
         <p className="mt-1 font-mono text-3xl font-bold text-xp">+{formatNumber(recap.totalXp)} XP</p>
       </div>
