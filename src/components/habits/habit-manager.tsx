@@ -3,6 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowDown, ArrowUp, Link2, ListChecks, Plus, ToggleLeft, Hash } from "lucide-react";
 import { useState } from "react";
+import { AddHabitSheet } from "@/components/habits/add-habit-sheet";
 import { HabitFormSheet } from "@/components/habits/habit-form";
 import { AttributeBadge, EmptyState } from "@/components/ui/badges";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,7 @@ export function HabitManager() {
           title="Sin hábitos"
           action={
             <Button variant="primary" onClick={() => setCreating(true)}>
-              <Plus /> Nuevo hábito
+              <Plus /> Añadir hábitos
             </Button>
           }
         >
@@ -92,10 +93,10 @@ export function HabitManager() {
       )}
       {habits.length > 0 && (
         <Button className="w-full" onClick={() => setCreating(true)}>
-          <Plus /> Nuevo hábito
+          <Plus /> Añadir hábitos
         </Button>
       )}
-      <HabitFormSheet open={creating} onClose={() => setCreating(false)} />
+      <AddHabitSheet open={creating} onClose={() => setCreating(false)} />
       <HabitFormSheet open={editing !== null} onClose={() => setEditing(null)} habit={editing ?? undefined} />
     </div>
   );

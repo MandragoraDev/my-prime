@@ -4,8 +4,8 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { CheckCircle2, ListChecks, Plus, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { AddHabitSheet } from "@/components/habits/add-habit-sheet";
 import { DuplicateHabitsNotice } from "@/components/habits/duplicate-habits-notice";
-import { HabitFormSheet } from "@/components/habits/habit-form";
 import { HabitRow, type HabitRowData } from "@/components/habits/habit-row";
 import { EmptyState, Eyebrow } from "@/components/ui/badges";
 import { Button } from "@/components/ui/button";
@@ -85,18 +85,14 @@ export function MainQuests() {
             </p>
           )}
         </div>
-        <div className="flex gap-1">
-          <Button size="icon-sm" variant="ghost" onClick={() => setCreating(true)} aria-label="Nuevo hábito">
-            <Plus />
-          </Button>
+        {data.total > 0 && (
           <Link
             href="/habitos"
-            className="grid size-8 place-items-center rounded-lg text-hud-muted hover:bg-hud-raised hover:text-hud-text"
-            aria-label="Gestionar hábitos"
+            className="-my-1.5 flex h-9 items-center gap-1.5 rounded-lg px-2 text-xs text-hud-muted hover:bg-hud-raised hover:text-hud-text"
           >
-            <Settings2 className="size-4" />
+            <Settings2 className="size-3.5" aria-hidden /> Ordenar y editar
           </Link>
-        </div>
+        )}
       </div>
 
       <DuplicateHabitsNotice groups={data.duplicates} />
@@ -128,7 +124,7 @@ export function MainQuests() {
           title="Crea tus primeras Main Quests"
           action={
             <Button variant="primary" onClick={() => setCreating(true)}>
-              <Plus /> Nuevo hábito
+              <Plus /> Añadir hábitos
             </Button>
           }
         >
@@ -157,7 +153,17 @@ export function MainQuests() {
         </div>
       )}
 
-      <HabitFormSheet open={creating} onClose={() => setCreating(false)} />
+      {data.total > 0 && (
+        <button
+          type="button"
+          onClick={() => setCreating(true)}
+          className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-hud-border text-sm font-medium text-hud-muted transition-colors hover:border-hud-dim hover:text-hud-text"
+        >
+          <Plus className="size-4 text-hud-accent" aria-hidden /> Añadir hábito
+        </button>
+      )}
+
+      <AddHabitSheet open={creating} onClose={() => setCreating(false)} />
     </section>
   );
 }

@@ -2,11 +2,11 @@
 
 import { ArrowLeft, Check, Dumbbell, PencilLine } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { HabitPresetPicker, toggleName } from "@/components/habits/habit-preset-picker";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form";
 import { Ornament } from "@/components/ui/ornament";
 import { toast } from "@/components/ui/toast";
-import { ATTRIBUTE_META } from "@/lib/constants";
 import { HABIT_PRESETS } from "@/lib/habits/actions";
 import { cn } from "@/lib/utils";
 import { completeSetup, type SetupChoices } from "@/lib/welcome";
@@ -42,9 +42,6 @@ export function SetupGuide() {
       setBusy(false);
     }
   };
-
-  const togglePicked = (name: string) =>
-    setPicked((names) => (names.includes(name) ? names.filter((n) => n !== name) : [...names, name]));
 
   const habits = HABIT_PRESETS.filter((p) => picked.includes(p.name));
 
@@ -135,34 +132,7 @@ export function SetupGuide() {
       )}
 
       {step === 2 && (
-        <ul className="grid grid-cols-2 gap-2">
-          {HABIT_PRESETS.map((preset) => {
-            const on = picked.includes(preset.name);
-            const meta = ATTRIBUTE_META[preset.attribute];
-            return (
-              <li key={preset.name}>
-                <button
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => togglePicked(preset.name)}
-                  className={cn(
-                    "flex min-h-14 w-full items-center gap-2 rounded-xl border px-3 py-2 text-left transition-colors",
-                    on ? "border-hud-accent/60 bg-hud-accent/10" : "border-hud-border bg-hud-panel hover:border-hud-dim/60",
-                  )}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm leading-tight font-medium">{preset.name}</span>
-                    <span className="mt-0.5 flex items-center gap-1.5 text-xs text-hud-muted">
-                      <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: meta.color }} />
-                      {meta.label}
-                    </span>
-                  </span>
-                  {on && <Check className="size-4 shrink-0 text-hud-accent" aria-hidden />}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <HabitPresetPicker presets={HABIT_PRESETS} picked={picked} onToggle={(name) => setPicked(toggleName(name))} />
       )}
 
       <div className="mt-auto space-y-2 pt-8">
