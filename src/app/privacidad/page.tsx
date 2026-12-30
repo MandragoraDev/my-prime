@@ -32,27 +32,23 @@ export default function PrivacyPage() {
             <span className="text-hud-text">Sin cuenta:</span> solo en este dispositivo.
           </p>
           <p>
-            <span className="text-hud-text">Con cuenta:</span> además, una copia en la nube, en Supabase. La app se sirve
-            desde Vercel y los correos se envían con Resend.
+            <span className="text-hud-text">Con cuenta:</span> además, una copia en la nube, para que no pierdas nada al
+            cambiar de teléfono.
           </p>
         </Section>
-        <Section title="Quién puede verlo">
-          <p>Las demás personas que usan Prime no pueden ver tus datos.</p>
+        <Section title="Cómo se usan">
+          <p>Solo para que Prime funcione. No hay anuncios ni se venden tus datos.</p>
+          <p>Las demás personas que usan Prime no ven tu progreso, tu peso ni tu diario.</p>
           <p>
-            <span className="text-hud-text">MandragoraDev, que administra Prime, sí podría verlos</span> desde el panel de
-            Supabase, incluidos tu peso y tu diario: no están cifrados de extremo a extremo. Si algo es muy privado, no lo
-            escribas aquí o usa Prime sin cuenta.
+            Como en cualquier app sin cifrado de extremo a extremo, mejor no escribas contraseñas ni subas fotos muy
+            personales.
           </p>
-          <p>
-            Las fotos de tus ejercicios tienen un enlace largo e imposible de adivinar en la práctica, pero quien tenga ese
-            enlace exacto puede abrirlas sin cuenta.
-          </p>
-          <p>Prime no tiene anuncios ni vende tus datos.</p>
+          <p>Si envías un comentario por WhatsApp, llega con tu número, como cualquier mensaje.</p>
         </Section>
         <Section title="Cómo borrarlo">
           <p>
-            En Ajustes → Cuenta y sincronización → Borrar mi cuenta. Se borran tu acceso, tus datos y tus fotos. Una copia
-            temporal de una foto puede tardar un poco en desaparecer de internet.
+            En Ajustes → Cuenta y sincronización → Borrar mi cuenta. Se borran tu acceso, tus datos y tus fotos, aunque
+            alguna foto puede tardar un poco en desaparecer del todo.
           </p>
           <p>Sin cuenta, en Ajustes → Datos → Borrar datos locales.</p>
         </Section>

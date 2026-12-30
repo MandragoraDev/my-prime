@@ -160,7 +160,7 @@ export function computeEffects(input: CharacterInput, index: LogIndex = indexLog
       id: "atrophy",
       kind: "debuff",
       name: "Atrofia",
-      effect: "Solo visual. Desaparece al entrenar o sumar XP de Fuerza.",
+      effect: "Solo visual. Desaparece en cuanto sumes XP de Fuerza.",
       cause: `${strIdle} días sin XP de ${ATTRIBUTE_META.STR.label}`,
       bonus: null,
     });

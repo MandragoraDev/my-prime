@@ -8,9 +8,10 @@ import { HabitPresetPicker, toggleName } from "@/components/habits/habit-preset-
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { toast } from "@/components/ui/toast";
+import { useGymEnabled } from "@/hooks/use-character";
 import { db } from "@/lib/db/dexie";
 import { alive } from "@/lib/db/repo";
-import { HABIT_PRESETS, createHabit } from "@/lib/habits/actions";
+import { habitPresets, createHabit } from "@/lib/habits/actions";
 
 /** Añadir hábitos: elegir de la lista con un toque o crear uno propio con el formulario. */
 export function AddHabitSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -20,7 +21,8 @@ export function AddHabitSheet({ open, onClose }: { open: boolean; onClose: () =>
   const saving = useRef(false);
   const existing = useLiveQuery(async () => (await db.habits.filter(alive).toArray()).map((h) => h.name), []);
 
-  const presets = HABIT_PRESETS.filter((p) => existing && !existing.includes(p.name));
+  const gym = useGymEnabled();
+  const presets = habitPresets(gym).filter((p) => existing && !existing.includes(p.name));
   const chosen = presets.filter((p) => picked.includes(p.name));
 
   const close = () => {

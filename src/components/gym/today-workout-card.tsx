@@ -13,6 +13,7 @@ import { db } from "@/lib/db/dexie";
 import { alive } from "@/lib/db/repo";
 import { localDateOf } from "@/lib/dates";
 import { formatClock } from "@/lib/format";
+import { loadGymEnabled } from "@/lib/gym/enabled";
 import { nextTemplate } from "@/lib/gym/progression";
 import { getActiveSession, getLastFinishedSession } from "@/lib/gym/workout";
 import { cn } from "@/lib/utils";
@@ -61,6 +62,7 @@ export function TodayWorkoutCard() {
     const names = (await db.exercises.bulkGet(items.map((i) => i.exercise_id))).map((e) => e?.name ?? "—");
 
     return {
+      gym: await loadGymEnabled(),
       templates,
       chosen,
       freeChosen: override?.date === today && override.templateId === null,
@@ -80,6 +82,8 @@ export function TodayWorkoutCard() {
   if (!data) return <div className="h-40 animate-pulse rounded-xl border border-hud-border bg-hud-panel" />;
 
   if (data.active) return <ActiveCard name={data.active.name} startedAt={data.active.started_at} />;
+  // Un entreno a medias se sigue viendo para poder terminarlo.
+  if (!data.gym) return null;
 
   return (
     <section className="relative overflow-hidden rounded-xl border border-hud-border bg-hud-panel p-4">

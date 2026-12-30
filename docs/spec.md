@@ -152,7 +152,7 @@ Actúa como un Arquitecto de Software Senior, Ingeniero Full-Stack y Diseñador 
 
 Genera el archivo `supabase/schema.sql` con las siguientes tablas (todas con `id UUID PRIMARY KEY DEFAULT gen_random_uuid()`, `user_id UUID REFERENCES auth.users`, `created_at`, `updated_at` y políticas RLS):
 
-1. `profiles`: `username`, `avatar_url`, `total_xp`, `level`, `current_class`, `str_xp`, `agi_xp`, `int_xp`, `sta_xp`, `wil_xp`, `birth_date` (opcional, memento mori).
+1. `profiles`: `username`, `avatar_url`, `total_xp`, `level`, `current_class`, `str_xp`, `agi_xp`, `int_xp`, `sta_xp`, `wil_xp`, `birth_date` (opcional, memento mori), `gym_enabled` (false: solo hábitos, el gym se oculta).
 2. `exercises`: `name`, `muscle_group`, `secondary_muscles` (text[]), `equipment_type` (`barbell`, `dumbbell`, `machine`, `cable`, `bodyweight`), `weight_mode` (`total`, `per_hand`), `image_url`, `pinned_notes`, `is_custom`.
 3. `workout_templates`: `name`, `description`, `order_index`, `is_active`.
 4. `template_exercises`: `template_id`, `exercise_id`, `order_index`, `target_sets`, `target_reps_min`, `target_reps_max`, `weight_increment`, `rest_seconds`.

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
 import { CalendarCheck, Dumbbell, Shield, TrendingUp, type LucideIcon } from "lucide-react";
+import { useGymEnabled } from "@/hooks/use-character";
 import { cn } from "@/lib/utils";
 
 const TABS: readonly { href: string; label: string; icon: LucideIcon; also?: readonly string[] }[] = [
@@ -24,22 +25,23 @@ function isActive(pathname: string, tab: (typeof TABS)[number]): boolean {
 
 /** Barra de pestañas fija, pensada para usarse con el pulgar. */
 export function BottomNav() {
-  return <TabBar pathname={usePathname()} />;
+  const gym = useGymEnabled();
+  return <TabBar pathname={usePathname()} tabs={gym ? TABS : TABS.filter((tab) => tab.href !== "/gym")} />;
 }
 
 /** Misma barra sin pestaña activa, para el fallback de Suspense durante el prerender. */
 export function BottomNavFallback() {
-  return <TabBar pathname={null} />;
+  return <TabBar pathname={null} tabs={TABS} />;
 }
 
-function TabBar({ pathname }: { pathname: string | null }) {
+function TabBar({ pathname, tabs }: { pathname: string | null; tabs: typeof TABS }) {
   return (
     <nav
       aria-label="Navegación principal"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-hud-border bg-hud-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
     >
-      <ul className="mx-auto grid max-w-2xl grid-cols-4">
-        {TABS.map((tab) => {
+      <ul className={cn("mx-auto grid max-w-2xl", tabs.length === 4 ? "grid-cols-4" : "grid-cols-3")}>
+        {tabs.map((tab) => {
           const { href, label, icon: Icon } = tab;
           const active = pathname !== null && isActive(pathname, tab);
           return (

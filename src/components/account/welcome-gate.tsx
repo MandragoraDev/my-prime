@@ -8,6 +8,7 @@ import { AuthForm, type AuthMode } from "@/components/account/auth-form";
 import { SetupGuide } from "@/components/account/setup-guide";
 import { PixelHero } from "@/components/rpg/pixel-hero";
 import { Button } from "@/components/ui/button";
+import { Signature } from "@/components/ui/signature";
 import { Ornament } from "@/components/ui/ornament";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { ACCOUNT_DELETED_FLAG, dismissWelcome, welcomeStage } from "@/lib/welcome";
@@ -109,8 +110,9 @@ function Welcome() {
       <div className="mt-3 space-y-3 text-center text-xs text-hud-dim">
         {!mode && <p>Sin cuenta, todo queda solo en este dispositivo. Puedes crearla después en Ajustes.</p>}
         <Link href="/privacidad" className="inline-block py-1 text-hud-accent underline underline-offset-4">
-          Qué guarda Prime y quién puede verlo
+          Qué guarda Prime y cómo lo usa
         </Link>
+        {!mode && <Signature />}
       </div>
     </>
   );

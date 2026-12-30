@@ -16,13 +16,13 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#0d0c0a",
     categories: ["health", "fitness", "lifestyle", "productivity"],
     icons: [
-      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icons/casco-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icons/casco-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icons/casco-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
-      { name: "Entrenar", short_name: "Entrenar", url: "/gym", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-      { name: "Hábitos de hoy", short_name: "Hoy", url: "/", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Entrenar", short_name: "Entrenar", url: "/gym", icons: [{ src: "/icons/casco-192.png", sizes: "192x192" }] },
+      { name: "Hábitos de hoy", short_name: "Hoy", url: "/", icons: [{ src: "/icons/casco-192.png", sizes: "192x192" }] },
     ],
   };
 }

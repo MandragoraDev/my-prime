@@ -40,9 +40,9 @@ const ROUTES = [
 const EXTRA_ASSETS = [
   "/manifest.webmanifest",
   "/icon.svg",
-  "/icons/icon-192.png",
-  "/icons/icon-512.png",
-  "/icons/apple-touch-icon.png",
+  "/icons/casco-192.png",
+  "/icons/casco-512.png",
+  "/icons/casco-apple-180.png",
 ];
 
 const MAX_STATIC = 600;

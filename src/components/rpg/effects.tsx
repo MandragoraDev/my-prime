@@ -96,11 +96,12 @@ function EffectDetail({ effect, className }: { effect: ActiveEffect; className?:
 }
 
 /** Panel completo de la hoja de personaje. */
-export function EffectsPanel({ effects }: { effects: ActiveEffect[] }) {
+export function EffectsPanel({ effects, gym }: { effects: ActiveEffect[]; gym: boolean }) {
   if (effects.length === 0) {
     return (
       <p className="text-sm text-hud-muted">
-        Sin efectos activos. Entrena 3 veces en una semana o mantén tus hábitos al 80% durante 3 días para activar buffs.
+        Sin efectos activos. {gym ? "Entrena 3 veces en una semana o mantén" : "Mantén"} tus hábitos al 80% durante 3 días para
+        activar buffs.
       </p>
     );
   }

@@ -129,7 +129,7 @@ export function MainQuests() {
             </Button>
           }
         >
-          Hábitos diarios que suben tus atributos: agua, lectura, creatina, entrenar…
+          Hábitos diarios que suben tus atributos: agua, lectura, meditar…
         </EmptyState>
       ) : data.rows.length === 0 ? (
         <p className="rounded-xl border border-dashed border-hud-border p-4 text-center text-sm text-hud-muted">

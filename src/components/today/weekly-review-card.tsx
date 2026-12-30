@@ -8,6 +8,7 @@ import { useToday } from "@/hooks/use-clock";
 import { db } from "@/lib/db/dexie";
 import { formatDayMonth } from "@/lib/dates";
 import { formatNumber, formatVolume } from "@/lib/format";
+import { loadGymEnabled } from "@/lib/gym/enabled";
 import {
   WEEKLY_REVIEW_SEEN_KEY,
   dismissWeeklyReview,
@@ -44,20 +45,22 @@ export function WeeklyReviewCard() {
     const seen = (await db.meta.get(WEEKLY_REVIEW_SEEN_KEY))?.value;
     if (!reviewVisible(today, seen)) return null;
     const review = await loadWeeklyReview(today);
-    return hasActivity(review.week) ? review : null;
+    return hasActivity(review.week) ? { ...review, gym: await loadGymEnabled() } : null;
   }, [today]);
 
   if (!today || !data) return null;
-  const { week, previous, weight } = data;
+  const { week, previous, weight, gym } = data;
 
-  const stats: Stat[] = [
+  const all: (Stat & { gym?: boolean })[] = [
     {
+      gym: true,
       label: "Entrenos",
       value: formatNumber(week.workouts),
       delta: signed(week.workouts - previous.workouts),
       tone: toneOf(week.workouts - previous.workouts),
     },
     {
+      gym: true,
       label: "Volumen",
       value: formatVolume(week.volume),
       delta: previous.volume > 0 ? `${signed(((week.volume - previous.volume) / previous.volume) * 100)} %` : null,
@@ -82,6 +85,7 @@ export function WeeklyReviewCard() {
       tone: toneOf(week.xp - previous.xp),
     },
     {
+      gym: true,
       label: "Récords",
       value: formatNumber(week.prs),
       delta: signed(week.prs - previous.prs),
@@ -95,6 +99,7 @@ export function WeeklyReviewCard() {
       tone: "neutral",
     },
   ];
+  const stats = all.filter((s) => gym || !s.gym);
 
   return (
     <section className="rounded-xl border border-hud-border bg-hud-panel p-3.5" aria-labelledby="weekly-review-title">

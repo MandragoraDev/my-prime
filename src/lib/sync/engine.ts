@@ -314,7 +314,7 @@ async function pullTable(supabase: SupabaseClient, table: SyncedTableName): Prom
 /**
  * - Adopta el perfil que el servidor creó en el alta (trigger
  *   `handle_new_user`); el local, que nunca llegó al servidor, se descarta
- *   conservando el nombre y el avatar si el usuario los personalizó.
+ *   conservando el nombre, el avatar y el «sin gym» si el usuario los eligió.
  * - Garantiza que el catálogo base exista en el servidor (por si `seed.sql` se
  *   ejecutó después del alta): sin él fallarían las FKs de rutinas y series.
  */
@@ -329,11 +329,13 @@ async function bootstrap(supabase: SupabaseClient, userId: UUID): Promise<void> 
     const remote = normalizeRow("profiles", remoteRaw as Row) as Profile;
     let username: string | null = null;
     let avatar: string | null = null;
+    let withoutGym = false;
     await db.transaction("rw", [db.profiles, db.sync_queue], async () => {
       for (const local of await db.profiles.toArray()) {
         if (local.id === remote.id) continue;
         if (!local.deleted_at && local.username !== DEFAULT_USERNAME) username ??= local.username;
         if (!local.deleted_at && local.avatar_url) avatar ??= local.avatar_url;
+        if (!local.deleted_at && local.gym_enabled === false) withoutGym = true;
         await db.profiles.delete(local.id);
         await db.sync_queue.delete(["profiles", local.id]);
       }
@@ -342,6 +344,7 @@ async function bootstrap(supabase: SupabaseClient, userId: UUID): Promise<void> 
     const patch: Partial<Profile> = {};
     if (username && username !== remote.username) patch.username = username;
     if (avatar && !remote.avatar_url) patch.avatar_url = avatar;
+    if (withoutGym && remote.gym_enabled !== false) patch.gym_enabled = false;
     if (Object.keys(patch).length > 0) await updateRow("profiles", remote.id, patch);
   }
 

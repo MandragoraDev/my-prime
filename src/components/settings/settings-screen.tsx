@@ -1,21 +1,24 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { Download, ListChecks, Smartphone, Trash2 } from "lucide-react";
+import { Download, ListChecks, MessageCircle, Smartphone, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { PixelHero } from "@/components/rpg/pixel-hero";
 import { AccountPanel, wipe } from "@/components/settings/account-panel";
 import { PreferencesPanel } from "@/components/settings/preferences-panel";
 import { Eyebrow } from "@/components/ui/badges";
-import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/form";
+import { Button, buttonStyles } from "@/components/ui/button";
+import { Field, Input, Switch } from "@/components/ui/form";
 import { Panel } from "@/components/ui/panel";
+import { Signature } from "@/components/ui/signature";
 import { toast } from "@/components/ui/toast";
 import { useCharacter, useProfile } from "@/hooks/use-character";
 import { db } from "@/lib/db/dexie";
 import { exportLocalData } from "@/lib/db/export";
 import { updateRow } from "@/lib/db/repo";
+import { feedbackEnabled, feedbackUrl } from "@/lib/feedback-link";
+import { setGymEnabled } from "@/lib/gym/preference";
 import { isStandalone, promptInstall, useCanInstall } from "@/lib/pwa/install";
 import type { Profile } from "@/types/db";
 
@@ -27,6 +30,8 @@ export function SettingsScreen() {
       <PreferencesPanel />
       <InstallPanel />
       <DataPanel />
+      {feedbackEnabled && <FeedbackPanel />}
+      <Signature />
     </div>
   );
 }
@@ -94,6 +99,14 @@ function ProfileForm({ profile }: { profile: Profile }) {
           )}
         </Field>
       </form>
+      <div className="mt-4">
+        <Switch
+          checked={profile.gym_enabled !== false}
+          onChange={(checked) => void setGymEnabled(checked)}
+          label="Usar el gym"
+          description="Apagado, Prime queda solo para hábitos. Tus rutinas y entrenos no se borran."
+        />
+      </div>
       <Link
         href="/habitos"
         className="mt-3 flex items-center gap-2 rounded-lg border border-hud-border px-3 py-2.5 text-sm text-hud-muted hover:border-hud-dim hover:text-hud-text"
@@ -136,6 +149,22 @@ function InstallPanel() {
           )}
         </div>
       </div>
+    </Panel>
+  );
+}
+
+function FeedbackPanel() {
+  const url = useSyncExternalStore(noop, feedbackUrl, () => undefined);
+  return (
+    <Panel>
+      <Eyebrow>Comentarios</Eyebrow>
+      <h2 className="font-semibold">¿Algo falla o tienes una idea?</h2>
+      <p className="mt-1 text-sm text-hud-muted">
+        Cuéntamelo por WhatsApp. El mensaje se abre empezado y tú decides si lo envías; también puedes adjuntar una captura.
+      </p>
+      <a href={url} target="_blank" rel="noopener noreferrer" className={buttonStyles("secondary", "md", "mt-3 w-full")}>
+        <MessageCircle aria-hidden /> Enviar comentario
+      </a>
     </Panel>
   );
 }

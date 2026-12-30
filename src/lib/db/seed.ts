@@ -67,6 +67,7 @@ async function runSeed(): Promise<void> {
         int_xp: 0,
         sta_xp: 0,
         wil_xp: 0,
+        gym_enabled: true,
       };
       await db.profiles.add(profile);
     }
