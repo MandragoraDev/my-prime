@@ -27,7 +27,9 @@ import {
 } from "@/lib/dates";
 import { formatNumber, formatVolume, formatWeight } from "@/lib/format";
 import { completionRatio, dayCompletion, indexLogs } from "@/lib/habits/schedule";
+import { loadGymEnabled } from "@/lib/gym/enabled";
 import { epley1RM, setVolume } from "@/lib/gym/progression";
+import { cn } from "@/lib/utils";
 import type { BodyWeight, Exercise, Habit, HabitLog, ISODate, WorkoutSet } from "@/types/db";
 
 type Granularity = "week" | "month";
@@ -48,15 +50,17 @@ export function ProgressDashboard() {
     const habits = await db.habits.filter(alive).toArray();
     const logs = await db.habit_logs.where("log_date").aboveOrEqual(addDays(today, -200)).filter(alive).toArray();
     const bodyWeights = await listBodyWeights();
-    return { sessions, sessionDate, sets, exercises, habits, logs, bodyWeights, today };
+    return { sessions, sessionDate, sets, exercises, habits, logs, bodyWeights, today, gym: await loadGymEnabled() };
   }, [today]);
 
   if (!data) return <div className="h-64 animate-pulse rounded-xl bg-hud-panel" />;
-  if (data.sessions.length === 0 && data.habits.length === 0 && data.bodyWeights.length === 0) {
+  if ((!data.gym || data.sessions.length === 0) && data.habits.length === 0 && data.bodyWeights.length === 0) {
     return (
       <div className="space-y-4">
         <EmptyState icon={<LineIcon />} title="Aún no hay datos">
-          Completa entrenos y hábitos: aquí verás tu 1RM, tu volumen, tu constancia y tus récords.
+          {data.gym
+            ? "Completa entrenos y hábitos: aquí verás tu 1RM, tu volumen, tu constancia y tus récords."
+            : "Completa hábitos: aquí verás tus totales y tu constancia."}
         </EmptyState>
         <BodyWeightPanel entries={data.bodyWeights} today={data.today} />
       </div>
@@ -74,25 +78,24 @@ interface DashboardData {
   logs: HabitLog[];
   bodyWeights: BodyWeight[];
   today: ISODate;
+  gym: boolean;
 }
 
 const e1rmOf = (s: WorkoutSet) => s.estimated_1rm ?? epley1RM(s.weight, s.reps);
 
-function Dashboard({ sessions, sessionDate, sets, exercises, habits, logs, bodyWeights, today }: DashboardData) {
+function Dashboard({ sessions, sessionDate, sets, exercises, habits, logs, bodyWeights, today, gym }: DashboardData) {
   // ---- Resumen 30 días
   const summary = useMemo(() => {
     const from = addDays(today, -29);
     const recent = sessions.filter((s) => localDateOf(s.started_at) >= from);
     const index = indexLogs(logs);
-    const perfect = dateRange(from, today).filter((d) => {
-      const c = dayCompletion(habits, index, d);
-      return c.scheduled > 0 && c.completed === c.scheduled;
-    }).length;
+    const days = dateRange(from, today).map((d) => dayCompletion(habits, index, d));
     return {
       sessions: recent.length,
       volume: recent.reduce((sum, s) => sum + s.total_volume, 0),
       prs: sets.filter((s) => s.is_pr && (sessionDate.get(s.session_id) ?? "") >= from).length,
-      perfect,
+      perfect: days.filter((c) => c.scheduled > 0 && c.completed === c.scheduled).length,
+      habitsDone: days.reduce((sum, c) => sum + c.completed, 0),
     };
   }, [sessions, sets, sessionDate, habits, logs, today]);
 
@@ -208,11 +211,15 @@ function Dashboard({ sessions, sessionDate, sets, exercises, habits, logs, bodyW
 
   return (
     <div className="space-y-4">
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <dl className={cn("grid grid-cols-2 gap-2", gym && "sm:grid-cols-4")}>
         {[
-          ["Entrenos · 30 d", formatNumber(summary.sessions)],
-          ["Volumen · 30 d", formatVolume(summary.volume)],
-          ["Récords · 30 d", formatNumber(summary.prs)],
+          ...(gym
+            ? [
+                ["Entrenos · 30 d", formatNumber(summary.sessions)],
+                ["Volumen · 30 d", formatVolume(summary.volume)],
+                ["Récords · 30 d", formatNumber(summary.prs)],
+              ]
+            : [["Hábitos hechos · 30 d", formatNumber(summary.habitsDone)]]),
           ["Días al 100% · 30 d", formatNumber(summary.perfect)],
         ].map(([label, value]) => (
           <div key={label} className="flex flex-col-reverse rounded-xl border border-hud-border bg-hud-panel p-3">
@@ -222,45 +229,47 @@ function Dashboard({ sessions, sessionDate, sets, exercises, habits, logs, bodyW
         ))}
       </dl>
 
-      <Panel>
-        <div className="mb-3 flex items-start justify-between gap-2">
-          <div>
-            <Eyebrow>Fuerza</Eyebrow>
-            <h2 className="font-semibold">1RM estimado y peso máximo</h2>
-          </div>
-          <TableToggle on={strengthTable} onChange={setStrengthTable} />
-        </div>
-        {exerciseOptions.length === 0 ? (
-          <p className="py-6 text-center text-sm text-hud-muted">Completa series efectivas para ver tu evolución.</p>
-        ) : (
-          <>
-            <Select
-              aria-label="Ejercicio"
-              value={selectedId ?? ""}
-              onChange={(e) => setExerciseId(e.target.value)}
-              className="mb-3"
-            >
-              {exerciseOptions.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name} ({o.sessions})
-                </option>
-              ))}
-            </Select>
-            {strengthTable ? (
-              <DataTable
-                head={["Fecha", `1RM (${unit})`, `Máx. (${unit})`]}
-                rows={[...strength].reverse().map((p) => [formatDayMonthYear(p.date), formatNumber(p.e1rm, 1), formatWeight(p.max)])}
-              />
-            ) : strength.length < 2 ? (
-              <p className="py-6 text-center text-sm text-hud-muted">
-                {strength.length === 1
-                  ? `Una sesión registrada: 1RM ${formatNumber(strength[0].e1rm, 1)} ${unit}. Con dos o más verás la curva.`
-                  : "Sin datos para este ejercicio."}
-              </p>
+      {gym && (
+        <>
+          <Panel>
+            <div className="mb-3 flex items-start justify-between gap-2">
+              <div>
+                <Eyebrow>Fuerza</Eyebrow>
+                <h2 className="font-semibold">1RM estimado y peso máximo</h2>
+              </div>
+              <TableToggle on={strengthTable} onChange={setStrengthTable} />
+            </div>
+            {exerciseOptions.length === 0 ? (
+              <p className="py-6 text-center text-sm text-hud-muted">Completa series efectivas para ver tu evolución.</p>
             ) : (
-              <StrengthChart data={strength} unit={unit} />
-            )}
-          </>
+              <>
+                <Select
+                  aria-label="Ejercicio"
+                  value={selectedId ?? ""}
+                  onChange={(e) => setExerciseId(e.target.value)}
+                  className="mb-3"
+                >
+                  {exerciseOptions.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name} ({o.sessions})
+                    </option>
+                  ))}
+                </Select>
+                {strengthTable ? (
+                  <DataTable
+                    head={["Fecha", `1RM (${unit})`, `Máx. (${unit})`]}
+                    rows={[...strength].reverse().map((p) => [formatDayMonthYear(p.date), formatNumber(p.e1rm, 1), formatWeight(p.max)])}
+                  />
+                ) : strength.length < 2 ? (
+                  <p className="py-6 text-center text-sm text-hud-muted">
+                    {strength.length === 1
+                      ? `Una sesión registrada: 1RM ${formatNumber(strength[0].e1rm, 1)} ${unit}. Con dos o más verás la curva.`
+                      : "Sin datos para este ejercicio."}
+                  </p>
+                ) : (
+                  <StrengthChart data={strength} unit={unit} />
+                )}
+              </>
         )}
       </Panel>
 
@@ -293,9 +302,14 @@ function Dashboard({ sessions, sessionDate, sets, exercises, habits, logs, bodyW
         )}
       </Panel>
 
+        </>
+      )}
+
       <BodyWeightPanel entries={bodyWeights} today={today} />
 
-      <RelativeStrengthPanel sets={sets} sessionDate={sessionDate} exercises={exercises} bodyWeights={bodyWeights} today={today} />
+      {gym && (
+        <RelativeStrengthPanel sets={sets} sessionDate={sessionDate} exercises={exercises} bodyWeights={bodyWeights} today={today} />
+      )}
 
       <ActivityPanel habits={habits} logs={logs} today={today} />
 
@@ -323,25 +337,27 @@ function Dashboard({ sessions, sessionDate, sets, exercises, habits, logs, bodyW
         )}
       </Panel>
 
-      <Panel>
-        <Eyebrow>Salón de la fama</Eyebrow>
-        <h2 className="mb-3 flex items-center gap-2 font-semibold">
-          <Trophy className="size-4 text-attr-str-alt" aria-hidden /> Récords personales
-        </h2>
-        {records.length === 0 ? (
-          <p className="text-sm text-hud-muted">Aún no hay series efectivas registradas.</p>
-        ) : (
-          <DataTable
-            head={["Ejercicio", "Serie", "1RM", "Fecha"]}
-            rows={records.map((r) => [
-              r.exercise?.name ?? "Ejercicio eliminado",
-              `${formatWeight(r.set.weight)} × ${r.set.reps}`,
-              formatNumber(e1rmOf(r.set), 1),
-              r.date ? (today && r.date.slice(0, 4) === today.slice(0, 4) ? formatDayMonth(r.date) : formatDayMonthYear(r.date)) : "—",
-            ])}
-          />
-        )}
-      </Panel>
+      {gym && (
+        <Panel>
+          <Eyebrow>Salón de la fama</Eyebrow>
+          <h2 className="mb-3 flex items-center gap-2 font-semibold">
+            <Trophy className="size-4 text-attr-str-alt" aria-hidden /> Récords personales
+          </h2>
+          {records.length === 0 ? (
+            <p className="text-sm text-hud-muted">Aún no hay series efectivas registradas.</p>
+          ) : (
+            <DataTable
+              head={["Ejercicio", "Serie", "1RM", "Fecha"]}
+              rows={records.map((r) => [
+                r.exercise?.name ?? "Ejercicio eliminado",
+                `${formatWeight(r.set.weight)} × ${r.set.reps}`,
+                formatNumber(e1rmOf(r.set), 1),
+                r.date ? (today && r.date.slice(0, 4) === today.slice(0, 4) ? formatDayMonth(r.date) : formatDayMonthYear(r.date)) : "—",
+              ])}
+            />
+          )}
+        </Panel>
+      )}
     </div>
   );
 }

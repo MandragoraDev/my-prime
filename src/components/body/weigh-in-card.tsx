@@ -7,6 +7,7 @@ import { weightSavedMessage } from "@/components/body/weight-sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/form";
 import { toast } from "@/components/ui/toast";
+import { useGymEnabled } from "@/hooks/use-character";
 import { useToday } from "@/hooks/use-clock";
 import { listBodyWeights, saveBodyWeight, weighInDue } from "@/lib/body/weight";
 import { formatNumber, parseDecimal } from "@/lib/format";
@@ -15,6 +16,7 @@ import { cn } from "@/lib/utils";
 /** Pesaje del lunes en "Hoy": una línea que se abre al tocarla. Desaparece al registrarlo; el resto de días, en Progreso. */
 export function WeighInCard() {
   const today = useToday();
+  const gym = useGymEnabled();
   const entries = useLiveQuery(listBodyWeights, []);
   const [kg, setKg] = useState("");
   const [open, setOpen] = useState(false);
@@ -57,7 +59,7 @@ export function WeighInCard() {
         <form onSubmit={(e) => void submit(e)} className="px-3.5 pb-3.5">
           <p className="mb-3 text-xs text-hud-dim">
             {first
-              ? "Una vez por semana, los lunes. Sirve para seguir tu evolución y calcular tu fuerza relativa."
+              ? `Una vez por semana, los lunes. Sirve para seguir tu evolución${gym ? " y calcular tu fuerza relativa" : ""}.`
               : `La semana pasada: ${formatNumber(last.weight_kg, 1)} kg. Mejor en ayunas.`}
           </p>
           <div className="flex gap-2">

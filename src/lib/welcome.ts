@@ -1,5 +1,6 @@
 import { db } from "@/lib/db/dexie";
 import { alive, updateRow } from "@/lib/db/repo";
+import { setGymEnabled } from "@/lib/gym/preference";
 import { createExampleRoutines } from "@/lib/gym/templates";
 import { createHabit, type HabitDraft } from "@/lib/habits/actions";
 import { serialize } from "@/lib/lock";
@@ -43,12 +44,13 @@ export async function dismissWelcome({ setup }: { setup: boolean }): Promise<voi
 
 export interface SetupChoices {
   username: string;
+  gym: boolean;
   exampleRoutines: boolean;
   habits: HabitDraft[];
 }
 
 /** Guarda lo elegido en los primeros pasos. Si falla a medias, repetirlo no duplica nada. */
-export function completeSetup({ username, exampleRoutines, habits }: SetupChoices): Promise<void> {
+export function completeSetup({ username, gym, exampleRoutines, habits }: SetupChoices): Promise<void> {
   return serialize("setup", async () => {
     if (!(await db.meta.get(SETUP_PENDING_KEY))) return;
 
@@ -60,7 +62,8 @@ export function completeSetup({ username, exampleRoutines, habits }: SetupChoice
         if (profile) await updateRow("profiles", profile.id, { username: name });
       });
     }
-    if (exampleRoutines && (await db.workout_templates.filter(alive).count()) === 0) await createExampleRoutines();
+    await setGymEnabled(gym);
+    if (gym && exampleRoutines && (await db.workout_templates.filter(alive).count()) === 0) await createExampleRoutines();
 
     const existing = new Set((await db.habits.filter(alive).toArray()).map((h) => h.name));
     for (const habit of habits) {

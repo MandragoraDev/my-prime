@@ -3,6 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useToday } from "@/hooks/use-clock";
 import { db } from "@/lib/db/dexie";
+import { loadGymEnabled } from "@/lib/gym/enabled";
 import { computeCharacter, type CharacterState } from "@/lib/rpg/character";
 import { loadCharacterInput } from "@/lib/rpg/xp";
 import type { Profile } from "@/types/db";
@@ -11,6 +12,11 @@ import type { Profile } from "@/types/db";
 export function useCharacter(): CharacterState | undefined {
   const today = useToday();
   return useLiveQuery(async () => (today ? computeCharacter(await loadCharacterInput()) : undefined), [today]);
+}
+
+/** ¿Mostrar el gym? `true` mientras carga. */
+export function useGymEnabled(): boolean {
+  return useLiveQuery(loadGymEnabled) ?? true;
 }
 
 export function useProfile(): Profile | undefined {

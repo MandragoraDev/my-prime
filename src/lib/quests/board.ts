@@ -1,6 +1,7 @@
 import { db } from "@/lib/db/dexie";
-import { alive, insertRows, insertRow, updateRow } from "@/lib/db/repo";
+import { alive, insertRows, insertRow, softDeleteRows, updateRow } from "@/lib/db/repo";
 import { DAY_MS, addDays, localDateOf, parseISODate, startOfWeek } from "@/lib/dates";
+import { loadGymEnabled } from "@/lib/gym/enabled";
 import { getLogFor, indexLogs, isFlexible, isScheduledOn, weekProgress } from "@/lib/habits/schedule";
 import { serialize } from "@/lib/lock";
 import { awardXp, refreshProfile, revokeXp } from "@/lib/rpg/xp";
@@ -14,6 +15,12 @@ import type { Attribute, DailySideQuest, ISODate, Rarity, SideQuest, SideQuestSl
  *  2. Contextual: `gym_day` si hoy toca entrenar; si no, `home` o `any`.
  *  3. Comodín: aleatoria, evitando repetir lo de los últimos 7 días, con baja probabilidad de épica.
  */
+
+/** Catálogo disponible: sin gym, no salen las misiones de día de entreno. */
+async function availableQuests(): Promise<SideQuest[]> {
+  const gym = await loadGymEnabled();
+  return db.side_quest_catalog.filter((q) => alive(q) && (gym || q.context !== "gym_day")).toArray();
+}
 
 export const SLOT_ORDER: SideQuestSlot[] = ["corrective", "contextual", "wildcard"];
 
@@ -64,7 +71,7 @@ export async function isGymDay(date: ISODate): Promise<boolean> {
 }
 
 async function planQuests(date: ISODate): Promise<{ quest: SideQuest; slot: SideQuestSlot }[]> {
-  const catalog = await db.side_quest_catalog.filter(alive).toArray();
+  const catalog = await availableQuests();
   if (catalog.length === 0) return [];
 
   const recentRows = await db.daily_side_quests
@@ -81,7 +88,7 @@ async function planQuests(date: ISODate): Promise<{ quest: SideQuest; slot: Side
   const minXp = Math.min(...ATTRIBUTES.map((a) => xp[a]));
   const weakest = pick(ATTRIBUTES.filter((a) => xp[a] === minXp)) ?? "WIL";
 
-  const gymDay = await isGymDay(date);
+  const gymDay = (await loadGymEnabled()) && (await isGymDay(date));
   const chosen = new Set<UUID>();
 
   const choose = (filter: (q: SideQuest) => boolean, weights: RarityWeights): SideQuest | undefined => {
@@ -154,8 +161,8 @@ export async function rerollQuest(dailyId: UUID): Promise<SideQuest | null> {
     const todays = await db.daily_side_quests.where("assigned_date").equals(dsq.assigned_date).filter(alive).toArray();
     if (rerollUsed(todays)) throw new Error("Ya cambiaste una misión hoy.");
 
-    const catalog = await db.side_quest_catalog.filter(alive).toArray();
-    const current = catalog.find((q) => q.id === dsq.quest_id);
+    const catalog = await availableQuests();
+    const current = await db.side_quest_catalog.get(dsq.quest_id);
     const recentRows = await db.daily_side_quests
       .where("assigned_date")
       .between(addDays(dsq.assigned_date, -RECENT_DAYS), dsq.assigned_date, true, true)
@@ -180,6 +187,37 @@ export async function rerollQuest(dailyId: UUID): Promise<SideQuest | null> {
       completed_at: null,
     });
     return replacement;
+  });
+}
+
+/** Al apagar el gym: cambia las misiones de entreno pendientes de hoy, sin gastar el reroll. */
+export function replaceGymQuests(date: ISODate): Promise<void> {
+  return serialize(`quests:${date}`, async () => {
+    const todays = await db.daily_side_quests.where("assigned_date").equals(date).filter(alive).toArray();
+    const all = new Map((await db.side_quest_catalog.toArray()).map((q) => [q.id, q]));
+    const catalog = await availableQuests();
+    const used = new Set(todays.map((t) => t.quest_id));
+    for (const row of visibleQuests(todays)) {
+      const current = all.get(row.quest_id);
+      if (row.completed || current?.context !== "gym_day") continue;
+      const free = catalog.filter((q) => !used.has(q.id));
+      const sameAttribute = free.filter((q) => q.attribute === current.attribute);
+      const replacement =
+        pick(sameAttribute.filter((q) => q.rarity === current.rarity)) ?? pick(sameAttribute) ?? pick(free);
+      if (!replacement) continue;
+      used.add(replacement.id);
+      await db.transaction("rw", [db.daily_side_quests, db.sync_queue], async () => {
+        await softDeleteRows("daily_side_quests", [row.id]);
+        await insertRow("daily_side_quests", {
+          quest_id: replacement.id,
+          assigned_date: date,
+          slot: row.slot,
+          completed: false,
+          rerolled: false,
+          completed_at: null,
+        });
+      });
+    }
   });
 }
 

@@ -2,6 +2,7 @@ import { relativeStrength } from "@/lib/body/relative";
 import { db } from "@/lib/db/dexie";
 import { alive, insertRow, softDeleteRows } from "@/lib/db/repo";
 import { addDays, localDateOf, startOfWeek } from "@/lib/dates";
+import { loadGymEnabled } from "@/lib/gym/enabled";
 import { setVolume } from "@/lib/gym/progression";
 import { serialize } from "@/lib/lock";
 import { weekHabitRatio } from "@/lib/review/weekly";
@@ -51,6 +52,8 @@ interface AchievementContext {
 
 export interface AchievementDef {
   n: number;
+  /** Depende de entrenar: se oculta sin gym (salvo si ya se consiguió). */
+  gym?: boolean;
   title: string;
   description: string;
   attribute: Attribute;
@@ -107,6 +110,7 @@ const KM = ["km"];
 export const ACHIEVEMENTS: AchievementDef[] = [
   {
     n: 1,
+    gym: true,
     title: "Primer paso",
     description: "Termina tu primer entreno.",
     attribute: "STR",
@@ -115,6 +119,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   },
   {
     n: 2,
+    gym: true,
     title: "Forjado en hierro",
     description: "Termina 25 entrenos.",
     attribute: "STR",
@@ -123,6 +128,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   },
   {
     n: 3,
+    gym: true,
     title: "Centurión",
     description: "Termina 100 entrenos.",
     attribute: "STR",
@@ -131,6 +137,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   },
   {
     n: 4,
+    gym: true,
     title: "Golpe crítico",
     description: "Consigue tu primer récord personal.",
     attribute: "STR",
@@ -139,6 +146,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   },
   {
     n: 5,
+    gym: true,
     title: "Rompemarcas",
     description: "Consigue 25 récords personales.",
     attribute: "STR",
@@ -147,6 +155,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   },
   {
     n: 6,
+    gym: true,
     title: "Dueño de tu peso",
     description: "Fuerza relativa de 1,0× en barra o mancuernas: levanta tu peso corporal.",
     attribute: "STR",
@@ -155,6 +164,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   },
   {
     n: 7,
+    gym: true,
     title: "Más que tú mismo",
     description: "Fuerza relativa de 1,5× en barra o mancuernas.",
     attribute: "STR",
@@ -163,6 +173,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   },
   {
     n: 8,
+    gym: true,
     title: "Cien toneladas",
     description: "Acumula 100 t de volumen levantado.",
     attribute: "STA",
@@ -256,7 +267,8 @@ export async function loadAchievements(today: ISODate): Promise<AchievementState
   const ctx = await loadContext(today);
   const entries = await db.xp_ledger.filter((e) => alive(e) && e.source_type === "bonus").toArray();
   const unlocked = new Map(entries.map((e) => [e.source_id, e.created_at]));
-  return ACHIEVEMENTS.map((def) => ({
+  const gym = await loadGymEnabled();
+  return ACHIEVEMENTS.filter((def) => gym || !def.gym || unlocked.has(achievementSourceId(def.n))).map((def) => ({
     def,
     progress: def.progress(ctx),
     unlockedAt: unlocked.get(achievementSourceId(def.n)) ?? null,

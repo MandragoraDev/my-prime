@@ -9,7 +9,7 @@ import { AccountPanel, wipe } from "@/components/settings/account-panel";
 import { PreferencesPanel } from "@/components/settings/preferences-panel";
 import { Eyebrow } from "@/components/ui/badges";
 import { Button, buttonStyles } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/form";
+import { Field, Input, Switch } from "@/components/ui/form";
 import { Panel } from "@/components/ui/panel";
 import { Signature } from "@/components/ui/signature";
 import { toast } from "@/components/ui/toast";
@@ -18,6 +18,7 @@ import { db } from "@/lib/db/dexie";
 import { exportLocalData } from "@/lib/db/export";
 import { updateRow } from "@/lib/db/repo";
 import { feedbackEnabled, feedbackUrl } from "@/lib/feedback-link";
+import { setGymEnabled } from "@/lib/gym/preference";
 import { isStandalone, promptInstall, useCanInstall } from "@/lib/pwa/install";
 import type { Profile } from "@/types/db";
 
@@ -98,6 +99,14 @@ function ProfileForm({ profile }: { profile: Profile }) {
           )}
         </Field>
       </form>
+      <div className="mt-4">
+        <Switch
+          checked={profile.gym_enabled !== false}
+          onChange={(checked) => void setGymEnabled(checked)}
+          label="Usar el gym"
+          description="Apagado, Prime queda solo para hábitos. Tus rutinas y entrenos no se borran."
+        />
+      </div>
       <Link
         href="/habitos"
         className="mt-3 flex items-center gap-2 rounded-lg border border-hud-border px-3 py-2.5 text-sm text-hud-muted hover:border-hud-dim hover:text-hud-text"

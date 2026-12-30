@@ -88,6 +88,8 @@ export interface Profile extends BaseRow {
   wil_xp: number;
   /** Para el memento mori (semanas de vida). Opcional. */
   birth_date?: ISODate | null;
+  /** `false`: usa Prime solo para hábitos y el gym se oculta. */
+  gym_enabled?: boolean;
 }
 
 export interface Exercise extends BaseRow {

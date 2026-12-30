@@ -320,3 +320,8 @@ export const HABIT_PRESETS: HabitDraft[] = [
     xp_reward: XP_REWARDS.habitQuantitative,
   },
 ];
+
+/** Plantillas disponibles: sin gym no se ofrecen las que se completan al entrenar. */
+export function habitPresets(gymEnabled: boolean): HabitDraft[] {
+  return gymEnabled ? HABIT_PRESETS : HABIT_PRESETS.filter((p) => p.type !== "linked");
+}

@@ -2,6 +2,7 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useGymEnabled } from "@/hooks/use-character";
 import { useToday } from "@/hooks/use-clock";
 import { HEATMAP_EMPTY, HEATMAP_RAMP, THEME } from "@/lib/constants";
 import { db } from "@/lib/db/dexie";
@@ -44,6 +45,7 @@ const colorOf = (level: number) => (level === 0 ? HEATMAP_EMPTY : HEATMAP_RAMP[l
 
 export function YearHeatmap() {
   const today = useToday();
+  const gym = useGymEnabled();
   const days = useLiveQuery(async () => {
     if (!today) return undefined;
     const start = startOfWeek(addDays(today, -7 * (WEEKS - 1)));
@@ -118,7 +120,7 @@ export function YearHeatmap() {
                     key={day.date}
                     role="gridcell"
                     tabIndex={-1}
-                    aria-label={describe(day)}
+                    aria-label={describe(day, gym)}
                     x={0}
                     y={14 + row * (CELL + GAP)}
                     width={CELL}
@@ -145,7 +147,7 @@ export function YearHeatmap() {
 
       <div className="mt-2 flex items-center justify-between gap-3">
         <p className="min-h-5 text-xs text-hud-muted" aria-live="polite">
-          {selected ? describe(selected) : "Toca un día para ver el detalle"}
+          {selected ? describe(selected, gym) : "Toca un día para ver el detalle"}
         </p>
         <div className="flex shrink-0 items-center gap-1 text-[10px] text-hud-dim">
           <span>Menos</span>
@@ -156,10 +158,10 @@ export function YearHeatmap() {
         </div>
       </div>
 
-      <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+      <dl className={cn("mt-3 grid gap-2 text-center", gym ? "grid-cols-3" : "grid-cols-2")}>
         {[
           ["Días activos", stats.active],
-          ["Entrenos", stats.workouts],
+          ...(gym ? [["Entrenos", stats.workouts] as const] : []),
           ["Días al 100%", stats.perfect],
         ].map(([label, value]) => (
           <div key={label} className={cn("flex flex-col-reverse rounded-lg border border-hud-border bg-hud-bg/50 px-2 py-2")}>
@@ -172,9 +174,10 @@ export function YearHeatmap() {
   );
 }
 
-function describe(day: DayInfo): string {
+function describe(day: DayInfo, gym: boolean): string {
   const parts = [formatDayLong(day.date)];
   parts.push(day.habits ? `hábitos ${day.habits.completed}/${day.habits.scheduled}` : "sin hábitos programados");
-  parts.push(day.trained ? "entreno ✓" : "sin entreno");
+  if (day.trained) parts.push("entreno ✓");
+  else if (gym) parts.push("sin entreno");
   return parts.join(" · ");
 }

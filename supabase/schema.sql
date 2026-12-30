@@ -53,6 +53,7 @@ create table if not exists public.profiles (
   sta_xp         integer not null default 0 check (sta_xp >= 0),
   wil_xp         integer not null default 0 check (wil_xp >= 0),
   birth_date     date check (birth_date between '1900-01-01' and '2100-01-01'),  -- memento mori (opcional)
+  gym_enabled    boolean not null default true,  -- false: solo hábitos, el gym se oculta
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now(),
   deleted_at     timestamptz
@@ -62,6 +63,7 @@ create table if not exists public.profiles (
 -- Bases creadas antes de existir la columna.
 alter table public.profiles add column if not exists birth_date date
   check (birth_date between '1900-01-01' and '2100-01-01');
+alter table public.profiles add column if not exists gym_enabled boolean not null default true;
 
 
 -- -----------------------------------------------------------------------------

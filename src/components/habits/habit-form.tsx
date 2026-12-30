@@ -7,9 +7,10 @@ import { confirmAction } from "@/components/ui/confirm";
 import { Field, Input, Segmented, Stepper, Switch, ToggleChip } from "@/components/ui/form";
 import { Sheet } from "@/components/ui/sheet";
 import { toast } from "@/components/ui/toast";
+import { useGymEnabled } from "@/hooks/use-character";
 import { ATTRIBUTES, ATTRIBUTE_META, TIME_OF_DAY_LABEL } from "@/lib/constants";
 import { WEEKDAY_SHORT } from "@/lib/dates";
-import { HABIT_PRESETS, createHabit, defaultXpFor, deleteHabit, updateHabit, type HabitDraft } from "@/lib/habits/actions";
+import { createHabit, defaultXpFor, deleteHabit, habitPresets, updateHabit, type HabitDraft } from "@/lib/habits/actions";
 import { cn } from "@/lib/utils";
 import type { Attribute, FrequencyType, Habit, HabitType, TimeOfDay } from "@/types/db";
 
@@ -137,6 +138,8 @@ function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
     }
   };
 
+  const gym = useGymEnabled();
+
   const remove = async () => {
     if (!habit) return;
     const ok = await confirmAction({
@@ -152,6 +155,8 @@ function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
   };
 
   const days = draft.frequency_config.days ?? [];
+  // «Vinculado» se completa al entrenar: sin gym solo se ve si el hábito ya era de ese tipo.
+  const types = TYPE_OPTIONS.filter((t) => t.value !== "linked" || gym || habit?.type === "linked");
 
   return (
     <div className="space-y-4">
@@ -159,7 +164,7 @@ function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
         <div>
           <p className="mb-1.5 text-xs font-medium text-hud-muted">Plantillas rápidas</p>
           <div className="flex flex-wrap gap-1.5">
-            {HABIT_PRESETS.map((preset) => (
+            {habitPresets(gym).map((preset) => (
               <ToggleChip
                 key={preset.name}
                 active={draft.name === preset.name}
@@ -179,7 +184,7 @@ function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
 
       <div className="space-y-1.5">
         <p className="text-xs font-medium text-hud-muted">Tipo</p>
-        <Segmented label="Tipo de hábito" value={draft.type} onChange={setType} options={TYPE_OPTIONS} />
+        <Segmented label="Tipo de hábito" value={draft.type} onChange={setType} options={types} />
         {draft.type === "linked" && (
           <p className="text-xs text-hud-dim">Se completa solo al terminar un entreno de gym.</p>
         )}

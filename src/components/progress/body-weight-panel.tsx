@@ -8,6 +8,7 @@ import { DataTable, MiniStat, TableToggle } from "@/components/progress/parts";
 import { Eyebrow } from "@/components/ui/badges";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
+import { useGymEnabled } from "@/hooks/use-character";
 import { formatDayMonth, formatDayMonthYear } from "@/lib/dates";
 import { formatNumber } from "@/lib/format";
 import type { BodyWeight, ISODate } from "@/types/db";
@@ -21,6 +22,7 @@ function formatDelta(kg: number): string {
 
 /** Peso corporal: último pesaje, cambios y evolución. */
 export function BodyWeightPanel({ entries, today }: { entries: BodyWeight[]; today: ISODate }) {
+  const gym = useGymEnabled();
   const [open, setOpen] = useState(false);
   const [table, setTable] = useState(false);
 
@@ -49,7 +51,7 @@ export function BodyWeightPanel({ entries, today }: { entries: BodyWeight[]; tod
 
       {!last ? (
         <p className="py-6 text-center text-sm text-hud-muted">
-          Pésate los lunes y aquí verás tu evolución. También se usa para calcular tu fuerza relativa.
+          Pésate los lunes y aquí verás tu evolución.{gym && " También se usa para calcular tu fuerza relativa."}
         </p>
       ) : (
         <>

@@ -52,6 +52,7 @@ export function CharacterSheet() {
 
   if (!character || !profile) return <div className="h-96 animate-pulse rounded-xl bg-hud-panel" />;
 
+  const gym = profile.gym_enabled !== false;
   const { level, characterClass, rested, recentXp } = character;
   const recentTotal = ATTRIBUTES.reduce((s, a) => s + recentXp[a], 0);
   const gear = GEAR_TIER_LABEL[gearTier(level.level)];
@@ -107,7 +108,7 @@ export function CharacterSheet() {
       </Section>
 
       <Section eyebrow="Estado" title="Buffs y debuffs">
-        <EffectsPanel effects={character.effects} />
+        <EffectsPanel effects={character.effects} gym={gym} />
       </Section>
 
       <Section eyebrow="Clase" title={characterClass.name}>
@@ -135,9 +136,11 @@ export function CharacterSheet() {
         </p>
       </Section>
 
-      <Section eyebrow="Últimos 5 días" title="Mapa muscular">
-        <MuscleMap />
-      </Section>
+      {gym && (
+        <Section eyebrow="Últimos 5 días" title="Mapa muscular">
+          <MuscleMap />
+        </Section>
+      )}
 
       <Section eyebrow="Último año" title="Constancia diaria">
         <YearHeatmap />

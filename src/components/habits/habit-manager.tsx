@@ -40,7 +40,7 @@ export function HabitManager() {
             </Button>
           }
         >
-          Empieza con una plantilla: agua, lectura, creatina o entrenar.
+          Empieza con una plantilla: agua, lectura, meditar…
         </EmptyState>
       ) : (
         <ul className="space-y-2">
