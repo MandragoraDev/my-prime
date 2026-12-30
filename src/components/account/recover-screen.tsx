@@ -21,7 +21,7 @@ export function RecoverScreen() {
     return (
       <RecoverForm
         key="code"
-        onSignedIn={() => void dismissWelcome().then(() => window.location.replace("/"))}
+        onSignedIn={() => void dismissWelcome({ setup: false }).then(() => window.location.replace("/"))}
       />
     );
   }

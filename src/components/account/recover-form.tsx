@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/form";
+import { Field, Input, PasswordInput } from "@/components/ui/form";
 import { toast } from "@/components/ui/toast";
 import { PasswordRecovery, requestPasswordReset, signIn } from "@/lib/sync/auth";
 
@@ -149,9 +149,8 @@ export function RecoverForm({
           )}
           <Field label="Contraseña nueva" hint="Mínimo 6 caracteres.">
             {(id) => (
-              <Input
+              <PasswordInput
                 id={id}
-                type="password"
                 autoComplete="new-password"
                 required
                 minLength={6}
@@ -162,9 +161,8 @@ export function RecoverForm({
           </Field>
           <Field label="Repítela">
             {(id) => (
-              <Input
+              <PasswordInput
                 id={id}
-                type="password"
                 autoComplete="new-password"
                 required
                 minLength={6}

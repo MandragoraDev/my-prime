@@ -1,7 +1,7 @@
 "use client";
 
-import { Minus, Plus } from "lucide-react";
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { Eye, EyeOff, Minus, Plus } from "lucide-react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 const CONTROL =
@@ -32,6 +32,26 @@ export function Field({
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cn(CONTROL, "h-10", className)} {...props} />;
+}
+
+/** Contraseña con botón para verla mientras se escribe. */
+export function PasswordInput({ className, ...props }: Omit<ComponentProps<"input">, "type">) {
+  const [visible, setVisible] = useState(false);
+  const Icon = visible ? EyeOff : Eye;
+  return (
+    <div className="relative">
+      <Input {...props} type={visible ? "text" : "password"} autoCapitalize="none" spellCheck={false} className={cn("pr-11", className)} />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-pressed={visible}
+        aria-label="Mostrar la contraseña"
+        className="absolute inset-y-0 right-0 grid w-11 place-items-center text-hud-dim hover:text-hud-text"
+      >
+        <Icon className="size-4" aria-hidden />
+      </button>
+    </div>
+  );
 }
 
 export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
