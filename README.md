@@ -47,10 +47,11 @@ Especificación completa: [docs/spec.md](docs/spec.md).
 | 1 | Módulo de Gym: catálogo y ejercicios propios, cola rotativa, entreno activo (Ghost Text, doble progresión, RIR, descanso, Wake Lock), PRs y resumen | ✅ |
 | 2 | Hoy: hábitos binarios/cuantitativos/vinculados, rachas con congelaciones, Tablón de Side Quests con reroll | ✅ |
 | 3 | Motor RPG (XP, niveles, clases, buffs/debuffs), hoja de personaje, mapa muscular, heatmap anual, Progreso con gráficas | ✅ |
-| 4 | Sincronización Dexie ↔ Supabase, cuenta, PWA instalable con service worker offline | ✅ (sync sin probar aún contra un proyecto Supabase real) |
+| 4 | Sincronización Dexie ↔ Supabase, cuenta, PWA instalable con service worker offline | ✅ |
 | 4.1 | Peso corporal (pesaje de los lunes), fuerza relativa automática, totales semanales de actividad (flexiones, cuerda, correr) | ✅ |
 | 4.2 | Corregir sesiones terminadas, calculadora de discos, aviso de estancamiento, examen semanal, hazañas, máxima del día, diario estoico, memento mori, sonido de cuenco y textura de piedra | ✅ |
 | 4.3 | Fusionar hábitos repetidos, protección contra doble toque y elección «combinar / usar la cuenta» al enlazar un dispositivo con datos | ✅ |
+| 4.4 | Varias cuentas: bienvenida, contraseña olvidada, borrar cuenta, privacidad y catálogo propio por cuenta (aislamiento y sync probados con dos cuentas en un Supabase local) | ✅ (correo real pendiente de configurar) |
 
 ## Stack
 
@@ -70,10 +71,21 @@ Sin variables de entorno la app funciona en **modo solo-local**: el catálogo ba
 1. Crea un proyecto en Supabase.
 2. En **SQL Editor**, ejecuta `supabase/schema.sql` y después `supabase/seed.sql`.
    - Crea las 13 tablas con RLS, el bucket `exercise-images` y un trigger que, al registrarte, crea tu perfil y siembra el catálogo (50 ejercicios + 35 side quests).
-   - Ambos scripts son idempotentes: puedes volver a ejecutarlos.
+   - Ambos scripts son idempotentes: puedes volver a ejecutarlos. Ejecuta siempre **los dos seguidos**, `schema.sql` primero.
 3. Copia `.env.example` a `.env.local` y rellena la URL y la clave pública del proyecto.
 4. En **Authentication → Providers → Email**, deja activado email + contraseña. Si mantienes «Confirm email», tendrás que confirmar el correo antes del primer inicio de sesión.
 5. En la app: **Personaje → ⚙ Ajustes → Cuenta y sincronización** → crear cuenta o entrar. Lo que ya registraste en local se sube solo.
+6. Para que funcione «Olvidé mi contraseña» con cualquier persona hace falta un SMTP propio: el de Supabase solo envía a miembros del equipo.
+   - **Authentication → Emails → SMTP Settings**: los datos de tu proveedor (p. ej. [Resend](https://resend.com/docs/send-with-supabase-smtp)).
+   - **Authentication → Emails → Reset password**: pega `supabase/templates/recuperar-contrasena.html` (lleva un código y un enlace).
+   - **Authentication → URL Configuration → Site URL**: la dirección pública de la app.
+
+### Cuentas
+
+- **Bienvenida**: solo en el primer uso, sin sesión ni datos locales. Funciona sin conexión.
+- **Contraseña olvidada**: el código se escribe dentro de la app (el enlace del correo puede abrirse en un navegador que no es la PWA). Usa un cliente de Supabase aparte, con la sesión en memoria. La pantalla no revela si un email tiene cuenta.
+- **Borrar cuenta** (`/borrar-cuenta`): borra las imágenes con la API de Storage y llama a `delete_own_account()`, que no recibe parámetros, solo borra a quien la llama y exige la contraseña escrita en los últimos 10 minutos. No hace falta ninguna clave secreta.
+- **Catálogo**: cada cuenta tiene su copia; la clave en Postgres es `(user_id, id)`.
 
 ### Cómo funciona la sincronización
 
@@ -114,12 +126,14 @@ public/icons/        iconos PWA (192, 512, maskable, apple-touch)
 src/
   app/
     (tabs)/          Hoy (/), habitos, gym/{ejercicios,historial,rutina}, personaje, progreso, ajustes
+    recuperar/ borrar-cuenta/ privacidad/   páginas de cuenta
     entreno/         entreno activo (sin barra inferior)
     manifest.ts      Web App Manifest
   components/
     gym/ workout/    catálogo, rutinas, historial, entreno activo
     habits/ quests/  Main Quests y Tablón de Side Quests
     rpg/ progress/   hoja de personaje, mapa muscular, heatmap, gráficas
+    account/         bienvenida, entrar, contraseña, borrar cuenta
     settings/ sync/  ajustes, cuenta, indicador de sync
     providers/       DbBootstrap, SyncProvider, ServiceWorkerRegistrar
     ui/              botones, sheets, toasts, confirmaciones, formularios

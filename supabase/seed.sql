@@ -7,8 +7,8 @@
 -- trigger de alta de usuario invoca automáticamente, y siembra a los usuarios
 -- que ya existan. Idempotente (on conflict do nothing): no pisa tus ediciones.
 --
--- Los ids son fijos (los mismos que usa IndexedDB), así que el catálogo base
--- pertenece al primer usuario que lo reciba: la app es de un solo usuario.
+-- Los ids son fijos (los mismos que usa IndexedDB) y se repiten en cada cuenta:
+-- la clave es (user_id, id), así que cada usuario tiene su propia copia.
 -- =============================================================================
 
 create or replace function public.seed_default_catalog(p_user_id uuid)
@@ -71,7 +71,7 @@ begin
     (p_user_id, 'e0000000-0000-4000-8000-000000000048', 'Crunch en polea', 'abs', '{}'::text[], 'cable', 'total', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/Cable_Crunch/0.jpg', false),
     (p_user_id, 'e0000000-0000-4000-8000-000000000049', 'Elevaciones de piernas colgado', 'abs', '{}'::text[], 'bodyweight', 'total', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/Hanging_Leg_Raise/0.jpg', false),
     (p_user_id, 'e0000000-0000-4000-8000-000000000050', 'Rueda abdominal', 'abs', '{}'::text[], 'bodyweight', 'total', 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/Ab_Roller/0.jpg', false)
-  on conflict (id) do nothing;
+  on conflict (user_id, id) do nothing;
 
   insert into public.side_quest_catalog
     (user_id, id, title, description, attribute, rarity, context, xp_reward)
@@ -111,7 +111,7 @@ begin
     (p_user_id, '5e000000-0000-4000-8000-000000000033', 'Concentración de monje', 'Completa el entreno sin abrir redes sociales entre series.', 'WIL', 'rare', 'gym_day', 45),
     (p_user_id, '5e000000-0000-4000-8000-000000000034', 'La tarea temida', 'Termina esa tarea que llevas días posponiendo.', 'WIL', 'rare', 'home', 45),
     (p_user_id, '5e000000-0000-4000-8000-000000000035', 'Voluntad de hierro', 'Pasa el día entero sin redes sociales de entretenimiento.', 'WIL', 'epic', 'any', 100)
-  on conflict (id) do nothing;
+  on conflict (user_id, id) do nothing;
 end;
 $$;
 

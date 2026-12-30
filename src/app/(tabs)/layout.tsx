@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { WelcomeGate } from "@/components/account/welcome-gate";
 import { BottomNav, BottomNavFallback } from "@/components/layout/bottom-nav";
 
 /** Shell de las 4 pestañas principales. El entreno activo (Fase 1) vive fuera de este grupo. */
@@ -12,6 +13,7 @@ export default function TabsLayout({ children }: { children: ReactNode }) {
       <Suspense fallback={<BottomNavFallback />}>
         <BottomNav />
       </Suspense>
+      <WelcomeGate />
     </>
   );
 }

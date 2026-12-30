@@ -1,0 +1,13 @@
+<!--
+  Supabase → Authentication → Emails → «Reset password».
+  Asunto: Tu código para cambiar la contraseña de Prime
+  El token del enlace va tras «#» para que no quede en registros del servidor.
+-->
+<div style="margin:0 auto;max-width:440px;padding:32px 24px;font-family:Georgia,'Times New Roman',serif;color:#2e2b27">
+  <h1 style="margin:0 0 16px;font-size:26px;letter-spacing:2px">Prime</h1>
+  <p style="font-size:16px;line-height:1.5">Pediste cambiar tu contraseña. Escribe este código en la app:</p>
+  <p style="margin:24px 0;padding:16px;background:#f4efe6;border-radius:8px;text-align:center;font-family:Consolas,monospace;font-size:30px;letter-spacing:6px"><strong>{{ .Token }}</strong></p>
+  <p style="font-size:16px;line-height:1.5">O cámbiala desde el navegador:</p>
+  <p style="margin:20px 0"><a href="{{ .SiteURL }}/recuperar#token_hash={{ .TokenHash }}" style="display:inline-block;padding:12px 20px;background:#9a6b45;color:#ffffff;border-radius:8px;text-decoration:none">Cambiar contraseña</a></p>
+  <p style="font-size:13px;line-height:1.5;color:#6b655c">Sirve una sola vez y caduca pronto. Si no fuiste tú, ignora este correo: tu contraseña no cambia.</p>
+</div>
