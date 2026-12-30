@@ -1,6 +1,8 @@
 <div align="center">
 
-# ⚔️ Prime · Personal OS
+<img src="public/icons/casco-192.png" width="88" alt="Casco con cuernos, el ícono de Prime">
+
+# Prime · Personal OS
 
 **Tu gimnasio y tus hábitos, convertidos en un RPG.**<br>
 Entrenas, cumples hábitos, ganas XP y tu personaje pixel art sube de nivel. Funciona sin internet.
@@ -20,6 +22,7 @@ Entrenas, cumples hábitos, ganas XP y tu personaje pixel art sube de nivel. Fun
 - 🏋️ **Gimnasio:** rutinas que rotan solas, progresión de peso, récords y descansos.
 - 📜 **Hábitos y retos:** misiones principales y un tablón de retos diarios, con rachas.
 - 🛡️ **Personaje:** cinco atributos que suben según lo que haces en la vida real. Si dejas de leer, tu personaje lo nota.
+- 🌿 **Sin gym, si quieres:** al crear tu personaje puedes usar Prime solo para hábitos.
 - 📈 **Progreso:** fuerza estimada, volumen, peso corporal y mapa muscular.
 - 📴 **Sin internet:** todo se guarda en tu dispositivo y, si quieres, se respalda en la nube.
 
