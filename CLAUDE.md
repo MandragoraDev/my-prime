@@ -30,7 +30,8 @@ PWA personal offline-first: gym + hábitos + RPG estilo WoW. La especificación 
 - Las filas sembradas no pasan por la cola (`updated_at = 2000-01-01`): Supabase ya las tiene vía `seed_default_catalog`, y cualquier versión remota gana al hacer pull.
 - El perfil local se crea con id aleatorio y el servidor crea otro en el alta (trigger `handle_new_user`): en el primer pull, adoptar el perfil del servidor.
 - Postgres tiene FKs: el push debe respetar el orden padre → hijo (templates antes que template_exercises, sessions antes que sets, etc.).
-- El catálogo base usa ids globales: solo un usuario puede poseerlo (app de un solo usuario).
+- El catálogo base usa los mismos ids en todas las cuentas: en `exercises` y `side_quest_catalog` la clave es `(user_id, id)` (`CONFLICT_KEY` en el motor) y las FKs hacia ellas son compuestas, sin `RESTRICT` para no impedir el borrado de una cuenta.
+- Recuperar la contraseña y borrar la cuenta usan `createTemporaryClient()` (sesión en memoria), nunca el cliente de la app. La clave secreta de Supabase no se usa en ningún sitio.
 - Pull por tabla con cursor `(updated_at, id)` en `meta` (`sync_cursor:<tabla>`) y un solape de 60 s; las filas pendientes en `sync_queue` no se sobrescriben.
 - La base local queda ligada a la primera cuenta que sincroniza (`meta.sync_user`); otra cuenta → estado `blocked`.
 - Primer enlace con datos de usuario en local (cola) **y** en el servidor → estado `needs_choice`: no se mezcla hasta que el usuario elige combinar (`meta.sync_merge_approved`) o borrar lo local.
