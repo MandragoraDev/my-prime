@@ -20,6 +20,8 @@ export function deleteExercise(id: UUID) {
 
 const MAX_SIDE = 640;
 export const STORAGE_BUCKET = "exercise-images";
+/** Una hora: así una imagen borrada no sobrevive mucho en cachés intermedias (el SW ya la guarda en el móvil). */
+export const IMAGE_CACHE_SECONDS = "3600";
 
 /** Reduce la foto a 640 px de lado mayor en JPEG (~30–60 KB). */
 export async function compressImage(file: File): Promise<Blob> {
@@ -63,7 +65,7 @@ export async function storeExerciseImage(file: File): Promise<{ url: string; sto
       const path = `${userId}/${newId()}.jpg`;
       const { error } = await supabase.storage
         .from(STORAGE_BUCKET)
-        .upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
+        .upload(path, blob, { contentType: "image/jpeg", cacheControl: IMAGE_CACHE_SECONDS, upsert: false });
       if (!error) {
         return { url: supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path).data.publicUrl, storage: "supabase" };
       }

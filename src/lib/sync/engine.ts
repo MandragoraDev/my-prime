@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { db } from "@/lib/db/dexie";
 import { updateRow } from "@/lib/db/repo";
 import { ensureSeeded } from "@/lib/db/seed";
-import { STORAGE_BUCKET } from "@/lib/gym/exercises";
+import { IMAGE_CACHE_SECONDS, STORAGE_BUCKET } from "@/lib/gym/exercises";
 import { SEEN_LEVELS_KEY, levelMapFromLedger } from "@/lib/rpg/levels";
 import { refreshProfile } from "@/lib/rpg/xp";
 import { getSupabase } from "@/lib/supabase/client";
@@ -45,6 +45,15 @@ export const SYNC_TABLES: readonly SyncedTableName[] = [
   "xp_ledger",
 ];
 
+/**
+ * Clave para el upsert. El catálogo base usa los mismos ids en todas las
+ * cuentas: en esas tablas la clave de Postgres es (user_id, id).
+ */
+const CONFLICT_KEY: Partial<Record<SyncedTableName, string>> = {
+  exercises: "user_id,id",
+  side_quest_catalog: "user_id,id",
+};
+
 /** Columnas `numeric` (PostgREST puede devolverlas como texto). */
 const NUMERIC_COLUMNS: Partial<Record<SyncedTableName, readonly string[]>> = {
   template_exercises: ["weight_increment"],
@@ -62,7 +71,7 @@ const PULL_PAGE = 1000;
 /** Se vuelve a pedir un margen hacia atrás por si una transacción lenta confirmó tarde. */
 const PULL_OVERLAP_MS = 60_000;
 
-const USER_KEY = "sync_user";
+export const USER_KEY = "sync_user";
 /** Cuenta (user id) para la que el usuario aprobó combinar los datos de este dispositivo. */
 const MERGE_APPROVED_KEY = "sync_merge_approved";
 const LAST_SYNC_KEY = "sync_last_at";
@@ -149,7 +158,10 @@ async function readCursor(table: SyncedTableName): Promise<Cursor | null> {
 // ---------------------------------------------------------------------------
 
 async function upsert(supabase: SupabaseClient, table: SyncedTableName, rows: Row[], ignoreDuplicates = false) {
-  const { error, status } = await supabase.from(table).upsert(rows, { onConflict: "id", ignoreDuplicates });
+  const { error, status } = await supabase.from(table).upsert(rows, {
+    onConflict: CONFLICT_KEY[table] ?? "id",
+    ignoreDuplicates,
+  });
   if (error && isNetworkFailure(status, error.message)) throw new NetworkError(error.message);
   return error;
 }
@@ -360,7 +372,7 @@ async function uploadLocalImages(supabase: SupabaseClient, userId: UUID): Promis
       const path = `${userId}/${newId()}.jpg`;
       const { error } = await supabase.storage
         .from(STORAGE_BUCKET)
-        .upload(path, blob, { contentType: blob.type || "image/jpeg", cacheControl: "31536000" });
+        .upload(path, blob, { contentType: blob.type || "image/jpeg", cacheControl: IMAGE_CACHE_SECONDS });
       if (error) {
         console.warn("[sync] No se pudo subir la imagen", exercise.id, error);
         continue;
@@ -378,7 +390,7 @@ async function uploadLocalImages(supabase: SupabaseClient, userId: UUID): Promis
 // ---------------------------------------------------------------------------
 
 /** Tablas que delatan que alguien ya usaba Prime (no se cuentan catálogo, perfil ni misiones del día). */
-const USER_DATA_TABLES: SyncedTableName[] = [
+export const USER_DATA_TABLES: SyncedTableName[] = [
   "habits",
   "habit_logs",
   "workout_templates",
@@ -541,10 +553,11 @@ export async function loadSyncMeta(): Promise<void> {
 
 /**
  * Borra toda la base local (incluidos cambios sin subir) y recarga. Para
- * desbloquear el estado `blocked` o empezar de cero.
+ * desbloquear el estado `blocked`, empezar de cero o tras borrar la cuenta.
  */
-export async function resetLocalDatabase(): Promise<void> {
+export async function resetLocalDatabase(goTo?: string): Promise<void> {
   db.close();
   await Dexie.delete(db.name);
-  window.location.reload();
+  if (goTo) window.location.replace(goTo);
+  else window.location.reload();
 }

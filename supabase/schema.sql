@@ -7,6 +7,8 @@
 -- Convenciones (todas las tablas):
 --   id          uuid PK. El cliente genera los ids offline y los envía tal cual,
 --               así IndexedDB (Dexie) y Postgres comparten la misma clave.
+--               Excepción: exercises y side_quest_catalog usan (user_id, id),
+--               porque los ids del catálogo base son iguales en todas las cuentas.
 --   user_id     dueño de la fila; por defecto auth.uid(). RLS: solo el dueño.
 --   created_at  momento real del evento (lo aporta el cliente si ocurrió offline).
 --   updated_at  lo fija SIEMPRE el servidor (trigger) → cursor del pull de sync.
@@ -67,7 +69,7 @@ alter table public.profiles add column if not exists birth_date date
 -- -----------------------------------------------------------------------------
 
 create table if not exists public.exercises (
-  id                 uuid primary key default gen_random_uuid(),
+  id                 uuid not null default gen_random_uuid(),
   user_id            uuid not null default auth.uid() references auth.users (id) on delete cascade,
   name               text not null check (length(btrim(name)) > 0),
   muscle_group       text not null,
@@ -80,6 +82,7 @@ create table if not exists public.exercises (
   created_at         timestamptz not null default now(),
   updated_at         timestamptz not null default now(),
   deleted_at         timestamptz,
+  constraint exercises_pkey primary key (user_id, id),
   constraint exercises_muscle_group_check check (muscle_group in (
     'chest', 'upper_back', 'lats', 'traps', 'lower_back', 'shoulders', 'rear_delts', 'biceps',
     'triceps', 'forearms', 'abs', 'quads', 'hamstrings', 'glutes', 'calves', 'adductors'
@@ -120,7 +123,7 @@ create table if not exists public.template_exercises (
   id                uuid primary key default gen_random_uuid(),
   user_id           uuid not null default auth.uid() references auth.users (id) on delete cascade,
   template_id       uuid not null references public.workout_templates (id) on delete cascade,
-  exercise_id       uuid not null references public.exercises (id) on delete restrict,
+  exercise_id       uuid not null,  -- FK (user_id, exercise_id), más abajo
   order_index       integer not null default 0,
   target_sets       smallint not null default 3 check (target_sets between 1 and 20),
   target_reps_min   smallint not null default 8 check (target_reps_min >= 1),
@@ -163,7 +166,7 @@ create table if not exists public.workout_sets (
   id             uuid primary key default gen_random_uuid(),
   user_id        uuid not null default auth.uid() references auth.users (id) on delete cascade,
   session_id     uuid not null references public.workout_sessions (id) on delete cascade,
-  exercise_id    uuid not null references public.exercises (id) on delete restrict,
+  exercise_id    uuid not null,  -- FK (user_id, exercise_id), más abajo
   set_order      smallint not null check (set_order >= 1),
   set_type       text not null default 'working' check (set_type in ('working', 'warmup')),
   weight         numeric(6, 2) not null default 0 check (weight >= 0),
@@ -249,7 +252,7 @@ create table if not exists public.habit_logs (
 -- -----------------------------------------------------------------------------
 
 create table if not exists public.side_quest_catalog (
-  id           uuid primary key default gen_random_uuid(),
+  id           uuid not null default gen_random_uuid(),
   user_id      uuid not null default auth.uid() references auth.users (id) on delete cascade,
   title        text not null check (length(btrim(title)) > 0),
   description  text not null default '',
@@ -259,7 +262,8 @@ create table if not exists public.side_quest_catalog (
   xp_reward    integer not null check (xp_reward >= 0),
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
-  deleted_at   timestamptz
+  deleted_at   timestamptz,
+  constraint side_quest_catalog_pkey primary key (user_id, id)
 );
 
 
@@ -270,7 +274,7 @@ create table if not exists public.side_quest_catalog (
 create table if not exists public.daily_side_quests (
   id             uuid primary key default gen_random_uuid(),
   user_id        uuid not null default auth.uid() references auth.users (id) on delete cascade,
-  quest_id       uuid not null references public.side_quest_catalog (id) on delete cascade,
+  quest_id       uuid not null,  -- FK (user_id, quest_id), más abajo
   assigned_date  date not null,
   -- Hueco del generador: correctiva (atributo más débil), contextual o comodín.
   slot           text not null check (slot in ('corrective', 'contextual', 'wildcard')),
@@ -332,6 +336,64 @@ create table if not exists public.journal_entries (
   updated_at   timestamptz not null default now(),
   deleted_at   timestamptz
 );
+
+
+-- -----------------------------------------------------------------------------
+-- Catálogo por cuenta: cada usuario tiene su copia de los ejercicios y misiones
+-- base. Migra las bases donde el id era único global (y el catálogo, del primer
+-- usuario registrado).
+-- -----------------------------------------------------------------------------
+
+do $$
+begin
+  if (select cardinality(conkey) from pg_constraint
+      where conrelid = 'public.exercises'::regclass and contype = 'p') = 1 then
+    alter table public.template_exercises drop constraint if exists template_exercises_exercise_id_fkey;
+    alter table public.workout_sets       drop constraint if exists workout_sets_exercise_id_fkey;
+    alter table public.exercises drop constraint exercises_pkey, add constraint exercises_pkey primary key (user_id, id);
+
+    -- Copia base para quien ya usaba el ejercicio de otra cuenta (sin sus notas privadas).
+    insert into public.exercises
+      (user_id, id, name, muscle_group, secondary_muscles, equipment_type, weight_mode, image_url, is_custom)
+    select used.user_id, e.id, e.name, e.muscle_group, e.secondary_muscles, e.equipment_type, e.weight_mode, e.image_url, false
+    from (
+      select user_id, exercise_id from public.template_exercises
+      union
+      select user_id, exercise_id from public.workout_sets
+    ) used
+    join public.exercises e on e.id = used.exercise_id and e.user_id <> used.user_id and not e.is_custom
+    on conflict (user_id, id) do nothing;
+  end if;
+
+  if (select cardinality(conkey) from pg_constraint
+      where conrelid = 'public.side_quest_catalog'::regclass and contype = 'p') = 1 then
+    alter table public.daily_side_quests drop constraint if exists daily_side_quests_quest_id_fkey;
+    alter table public.side_quest_catalog
+      drop constraint side_quest_catalog_pkey, add constraint side_quest_catalog_pkey primary key (user_id, id);
+
+    insert into public.side_quest_catalog (user_id, id, title, description, attribute, rarity, context, xp_reward)
+    select distinct d.user_id, q.id, q.title, q.description, q.attribute, q.rarity, q.context, q.xp_reward
+    from public.daily_side_quests d
+    join public.side_quest_catalog q on q.id = d.quest_id and q.user_id <> d.user_id
+    on conflict (user_id, id) do nothing;
+  end if;
+
+  -- NO ACTION (y no RESTRICT) se comprueba al final de la sentencia: protege el
+  -- historial y a la vez permite borrar una cuenta entera en cascada.
+  if not exists (select 1 from pg_constraint where conname = 'template_exercises_exercise_fkey') then
+    alter table public.template_exercises add constraint template_exercises_exercise_fkey
+      foreign key (user_id, exercise_id) references public.exercises (user_id, id);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'workout_sets_exercise_fkey') then
+    alter table public.workout_sets add constraint workout_sets_exercise_fkey
+      foreign key (user_id, exercise_id) references public.exercises (user_id, id);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'daily_side_quests_quest_fkey') then
+    alter table public.daily_side_quests add constraint daily_side_quests_quest_fkey
+      foreign key (user_id, quest_id) references public.side_quest_catalog (user_id, id) on delete cascade;
+  end if;
+end;
+$$;
 
 
 -- -----------------------------------------------------------------------------
@@ -447,7 +509,11 @@ create policy "exercise_images_owner_select" on storage.objects
 drop policy if exists "exercise_images_owner_insert" on storage.objects;
 create policy "exercise_images_owner_insert" on storage.objects
   for insert to authenticated
-  with check (bucket_id = 'exercise-images' and (storage.foldername(name))[1] = (select auth.uid())::text);
+  with check (
+    bucket_id = 'exercise-images' and (storage.foldername(name))[1] = (select auth.uid())::text
+    -- Un token sigue vigente un rato tras borrar la cuenta: sin perfil ya no se sube nada.
+    and exists (select 1 from public.profiles p where p.user_id = (select auth.uid()))
+  );
 
 drop policy if exists "exercise_images_owner_update" on storage.objects;
 create policy "exercise_images_owner_update" on storage.objects
@@ -458,3 +524,51 @@ drop policy if exists "exercise_images_owner_delete" on storage.objects;
 create policy "exercise_images_owner_delete" on storage.objects
   for delete to authenticated
   using (bucket_id = 'exercise-images' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+
+-- -----------------------------------------------------------------------------
+-- Borrar la propia cuenta (la llama la app: src/lib/sync/delete-account.ts)
+-- -----------------------------------------------------------------------------
+
+-- No recibe parámetros: solo puede borrar a quien la llama (auth.uid()). Exige
+-- haber escrito la contraseña hace poco, para que no baste con un móvil
+-- desbloqueado. Las filas de todas las tablas caen en cascada con el usuario.
+-- Los archivos se borran antes desde la app con la API de Storage (por SQL
+-- quedarían huérfanos); si queda alguno, la función se niega a continuar.
+create or replace function public.delete_own_account()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := auth.uid();
+  amr jsonb := auth.jwt() -> 'amr';
+  password_at bigint;
+begin
+  if uid is null then
+    raise exception 'not_authenticated' using errcode = '42501';
+  end if;
+
+  if jsonb_typeof(amr) = 'array' then
+    select max((entry ->> 'timestamp')::bigint) into password_at
+    from jsonb_array_elements(amr) entry
+    where entry ->> 'method' = 'password';
+  end if;
+  if password_at is null or password_at < extract(epoch from now()) - 600 then
+    raise exception 'reauthentication_required' using errcode = '42501';
+  end if;
+
+  if exists (
+    select 1 from storage.objects
+    where bucket_id = 'exercise-images' and (storage.foldername(name))[1] = uid::text
+  ) then
+    raise exception 'images_pending' using errcode = '55000';
+  end if;
+
+  delete from auth.users where id = uid;
+end;
+$$;
+
+revoke all on function public.delete_own_account() from public, anon;
+grant execute on function public.delete_own_account() to authenticated;

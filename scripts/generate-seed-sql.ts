@@ -54,8 +54,8 @@ const sql = `-- ================================================================
 -- trigger de alta de usuario invoca automáticamente, y siembra a los usuarios
 -- que ya existan. Idempotente (on conflict do nothing): no pisa tus ediciones.
 --
--- Los ids son fijos (los mismos que usa IndexedDB), así que el catálogo base
--- pertenece al primer usuario que lo reciba: la app es de un solo usuario.
+-- Los ids son fijos (los mismos que usa IndexedDB) y se repiten en cada cuenta:
+-- la clave es (user_id, id), así que cada usuario tiene su propia copia.
 -- =============================================================================
 
 create or replace function public.seed_default_catalog(p_user_id uuid)
@@ -69,13 +69,13 @@ begin
     (user_id, id, name, muscle_group, secondary_muscles, equipment_type, weight_mode, image_url, is_custom)
   values
 ${valuesBlock(exerciseRows)}
-  on conflict (id) do nothing;
+  on conflict (user_id, id) do nothing;
 
   insert into public.side_quest_catalog
     (user_id, id, title, description, attribute, rarity, context, xp_reward)
   values
 ${valuesBlock(questRows)}
-  on conflict (id) do nothing;
+  on conflict (user_id, id) do nothing;
 end;
 $$;
 
