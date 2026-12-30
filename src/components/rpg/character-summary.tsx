@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { EffectRow } from "@/components/rpg/effects";
+import { PixelHero } from "@/components/rpg/pixel-hero";
 import { ProgressBar } from "@/components/ui/progress-bar";
-import { useCharacter } from "@/hooks/use-character";
+import { useCharacter, useProfile } from "@/hooks/use-character";
 import { THEME } from "@/lib/constants";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -36,37 +37,49 @@ export function LevelBadge({ level, size = "md", rested = false }: { level: numb
   );
 }
 
-/** Cabecera compacta del personaje para "Hoy": nivel, clase, XP y buffs. */
+/** Cabecera compacta del personaje para "Hoy": sprite, nombre, clase, XP que falta y buffs. */
 export function CharacterSummary() {
   const character = useCharacter();
+  const profile = useProfile();
 
-  if (!character) {
-    return <div className="h-[84px] animate-pulse rounded-xl border border-hud-border bg-hud-panel" />;
+  if (!character || !profile) {
+    return <div className="h-[134px] animate-pulse rounded-xl border border-hud-border bg-hud-panel" />;
   }
 
   const { level, characterClass, effects, rested } = character;
 
   return (
     <div className="rounded-xl border border-hud-border bg-hud-panel p-3.5">
-      <Link href="/personaje" className="flex items-center gap-3 rounded-lg">
-        <LevelBadge level={level.level} rested={rested} />
+      <Link href="/personaje" className="flex items-center gap-3.5 rounded-lg">
+        <div className="relative h-26 w-20 shrink-0 overflow-hidden rounded-lg border border-hud-border bg-hud-raised">
+          <div
+            aria-hidden
+            className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_38%,rgba(206,161,122,0.16),transparent_68%)]"
+          />
+          <div aria-hidden className="absolute inset-x-0 bottom-0 h-5 border-t border-hud-border/70 bg-hud-panel/80" />
+          <PixelHero
+            classId={characterClass.id}
+            level={level.level}
+            label={`Tu personaje: ${characterClass.name}, nivel ${level.level}`}
+            className="absolute bottom-0 left-1/2 h-[102px] w-18 -translate-x-1/2"
+          />
+        </div>
         <div className="min-w-0 flex-1">
-          <div className="flex items-baseline justify-between gap-2">
-            <p className="truncate text-sm font-semibold">
-              {characterClass.name}
-              <span className="font-normal text-hud-dim"> · {characterClass.role}</span>
-            </p>
-            <span className="shrink-0 font-mono text-[11px] tabular-nums text-hud-muted">
-              {formatNumber(level.current)} / {formatNumber(level.next)} XP
-            </span>
-          </div>
+          <p className="truncate font-display text-lg leading-tight font-semibold tracking-wide">{profile.username}</p>
+          <p className="mt-1 text-xs text-hud-muted">
+            Nivel {level.level} · {characterClass.name}
+          </p>
           <ProgressBar
-            className="mt-2"
+            className="mt-2.5"
             value={level.ratio}
             color="var(--color-xp)"
             rested={rested}
             label={`Experiencia hacia el nivel ${level.level + 1}`}
           />
+          <p className="mt-1.5 text-[11px] text-hud-dim">
+            Te faltan <span className="font-mono text-hud-muted tabular-nums">{formatNumber(level.next - level.current)} XP</span> para el
+            nivel {level.level + 1}
+          </p>
           {rested && <p className="mt-1 text-[11px] font-medium text-rested-text">Rested XP · +10% de experiencia</p>}
         </div>
         <ChevronRight className="size-4 shrink-0 text-hud-dim" aria-hidden />

@@ -29,7 +29,7 @@ function HeroStage({ classId, className: cls, level }: { classId: string; classN
         classId={classId}
         level={level}
         label={`Tu personaje: ${cls}, nivel ${level}`}
-        className="absolute bottom-0 left-1/2 h-[160px] w-[120px] -translate-x-1/2"
+        className="absolute bottom-0 left-1/2 h-[170px] w-[120px] -translate-x-1/2"
       />
     </div>
   );

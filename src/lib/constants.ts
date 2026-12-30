@@ -38,7 +38,7 @@ export const THEME = {
   bg: "#0d0c0a",
   panel: "#161513",
   text: "#e8e4dc",
-  dim: "#857f76",
+  dim: "#918b81",
   accent: "#cea17a",
   accentDeep: "#885e41",
   restedFrom: "#518fc2",

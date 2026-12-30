@@ -4,10 +4,10 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { CheckCircle2, ListChecks, Plus, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { AddHabitSheet } from "@/components/habits/add-habit-sheet";
 import { DuplicateHabitsNotice } from "@/components/habits/duplicate-habits-notice";
-import { HabitFormSheet } from "@/components/habits/habit-form";
 import { HabitRow, type HabitRowData } from "@/components/habits/habit-row";
-import { EmptyState, Eyebrow } from "@/components/ui/badges";
+import { EmptyState, SectionTitle } from "@/components/ui/badges";
 import { Button } from "@/components/ui/button";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { useToday } from "@/hooks/use-clock";
@@ -69,13 +69,14 @@ export function MainQuests() {
   if (!data || !today) return <div className="h-48 animate-pulse rounded-xl border border-hud-border bg-hud-panel" />;
 
   const { completion } = data;
+  const doneRows = data.rows.filter((r) => r.log?.completed);
   const ratio = completion.scheduled ? completion.completed / completion.scheduled : 0;
 
   return (
     <section>
       <div className="mb-2 flex items-end justify-between gap-2">
         <div>
-          <Eyebrow>Main Quests</Eyebrow>
+          <SectionTitle>Main Quests</SectionTitle>
           {completion.scheduled > 0 && (
             <p className="text-sm text-hud-muted">
               <span className="font-mono text-hud-text">
@@ -85,18 +86,14 @@ export function MainQuests() {
             </p>
           )}
         </div>
-        <div className="flex gap-1">
-          <Button size="icon-sm" variant="ghost" onClick={() => setCreating(true)} aria-label="Nuevo hábito">
-            <Plus />
-          </Button>
+        {data.total > 0 && (
           <Link
             href="/habitos"
-            className="grid size-8 place-items-center rounded-lg text-hud-muted hover:bg-hud-raised hover:text-hud-text"
-            aria-label="Gestionar hábitos"
+            className="-my-1.5 flex h-9 items-center gap-1.5 rounded-lg px-2 text-xs text-hud-muted hover:bg-hud-raised hover:text-hud-text"
           >
-            <Settings2 className="size-4" />
+            <Settings2 className="size-3.5" aria-hidden /> Ordenar y editar
           </Link>
-        </div>
+        )}
       </div>
 
       <DuplicateHabitsNotice groups={data.duplicates} />
@@ -113,10 +110,10 @@ export function MainQuests() {
           >
             {data.bonusEarned ? (
               <>
-                <CheckCircle2 className="size-3.5" aria-hidden /> Bono +{XP_REWARDS.allMainQuestsBonus} WIL
+                <CheckCircle2 className="size-3.5" aria-hidden /> Bono +{XP_REWARDS.allMainQuestsBonus} XP
               </>
             ) : (
-              `Bono 100%: +${XP_REWARDS.allMainQuestsBonus} WIL`
+              `Todas: +${XP_REWARDS.allMainQuestsBonus} XP`
             )}
           </span>
         </div>
@@ -128,7 +125,7 @@ export function MainQuests() {
           title="Crea tus primeras Main Quests"
           action={
             <Button variant="primary" onClick={() => setCreating(true)}>
-              <Plus /> Nuevo hábito
+              <Plus /> Añadir hábitos
             </Button>
           }
         >
@@ -141,7 +138,7 @@ export function MainQuests() {
       ) : (
         <div className="space-y-4">
           {GROUPS.map((group) => {
-            const rows = data.rows.filter((r) => r.habit.time_of_day === group);
+            const rows = data.rows.filter((r) => r.habit.time_of_day === group && !r.log?.completed);
             if (rows.length === 0) return null;
             return (
               <div key={group}>
@@ -154,10 +151,30 @@ export function MainQuests() {
               </div>
             );
           })}
+          {doneRows.length > 0 && (
+            <div>
+              <h3 className="mb-1.5 text-xs font-medium text-hud-dim">Completadas</h3>
+              <ul className="divide-y divide-hud-border/60 rounded-xl border border-hud-border">
+                {doneRows.map((row) => (
+                  <HabitRow key={row.habit.id} data={row} today={today} />
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
 
-      <HabitFormSheet open={creating} onClose={() => setCreating(false)} />
+      {data.total > 0 && (
+        <button
+          type="button"
+          onClick={() => setCreating(true)}
+          className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-hud-border text-sm font-medium text-hud-muted transition-colors hover:border-hud-dim hover:text-hud-text"
+        >
+          <Plus className="size-4 text-hud-accent" aria-hidden /> Añadir hábito
+        </button>
+      )}
+
+      <AddHabitSheet open={creating} onClose={() => setCreating(false)} />
     </section>
   );
 }

@@ -72,7 +72,7 @@ export function SessionHistory() {
     <div className="space-y-5">
       {months.map((month) => (
         <section key={month.key}>
-          <h2 className="mb-2 font-mono text-[11px] tracking-[0.2em] text-hud-dim uppercase">{month.label}</h2>
+          <h2 className="mb-2 font-display text-xs font-semibold tracking-wider text-hud-muted">{month.label}</h2>
           <ul className="space-y-2">
             {month.rows.map(({ session, sets, prs }) => (
               <li key={session.id}>

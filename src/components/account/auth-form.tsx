@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { RecoverForm } from "@/components/account/recover-form";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Segmented } from "@/components/ui/form";
+import { confirmAction } from "@/components/ui/confirm";
+import { Field, Input, PasswordInput, Segmented } from "@/components/ui/form";
 import { toast } from "@/components/ui/toast";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { signIn, signUp } from "@/lib/sync/auth";
@@ -11,7 +12,7 @@ import { signIn, signUp } from "@/lib/sync/auth";
 export type AuthMode = "signin" | "signup";
 
 /** Entrar, crear cuenta y recuperar la contraseña (Ajustes y bienvenida). */
-export function AuthForm({ initialMode = "signin", onSignedIn }: { initialMode?: AuthMode; onSignedIn?: () => void }) {
+export function AuthForm({ initialMode = "signin", onSignedIn }: { initialMode?: AuthMode; onSignedIn?: (created?: boolean) => void }) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [recovering, setRecovering] = useState(false);
   const [email, setEmail] = useState("");
@@ -23,6 +24,16 @@ export function AuthForm({ initialMode = "signin", onSignedIn }: { initialMode?:
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (mode === "signup") {
+      // El alta no se confirma por correo: un email mal escrito dejaría la cuenta sin recuperación.
+      const ok = await confirmAction({
+        title: "¿Tu email está bien escrito?",
+        message: `Tu cuenta será ${email.trim()}. Lo necesitas para entrar y para recuperar tu contraseña.`,
+        confirmLabel: "Sí, crear cuenta",
+        cancelLabel: "Corregir",
+      });
+      if (!ok) return;
+    }
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -37,8 +48,8 @@ export function AuthForm({ initialMode = "signin", onSignedIn }: { initialMode?:
           setNotice("Te enviamos un email de confirmación. Ábrelo y después inicia sesión aquí.");
           setMode("signin");
         } else {
-          toast({ tone: "success", title: "Cuenta creada", description: "Sincronizando tus datos…" });
-          onSignedIn?.();
+          toast({ tone: "success", title: "Cuenta creada" });
+          onSignedIn?.(true);
         }
       }
     } catch (err) {
@@ -81,9 +92,8 @@ export function AuthForm({ initialMode = "signin", onSignedIn }: { initialMode?:
       </Field>
       <Field label="Contraseña" hint={mode === "signup" ? "Mínimo 6 caracteres." : undefined}>
         {(id) => (
-          <Input
+          <PasswordInput
             id={id}
-            type="password"
             autoComplete={mode === "signin" ? "current-password" : "new-password"}
             required
             minLength={6}

@@ -94,7 +94,7 @@ function Editor({
         <Link href="/gym" className="-ml-2 grid size-9 place-items-center rounded-lg text-hud-muted hover:bg-hud-raised" aria-label="Volver a rutinas">
           <ArrowLeft className="size-5" />
         </Link>
-        <p className="font-mono text-[11px] tracking-[0.2em] text-hud-dim uppercase">Editar rutina</p>
+        <p className="font-display text-xs font-semibold tracking-wider text-hud-muted">Editar rutina</p>
       </div>
 
       <Panel className="space-y-3">
@@ -125,7 +125,7 @@ function Editor({
       </Panel>
 
       <section className="space-y-2">
-        <h2 className="font-mono text-[11px] tracking-[0.2em] text-hud-dim uppercase">
+        <h2 className="font-display text-xs font-semibold tracking-wider text-hud-muted">
           Ejercicios · {items.length}
         </h2>
         {items.length === 0 && (

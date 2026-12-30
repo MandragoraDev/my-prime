@@ -13,7 +13,7 @@ export function TodayHeader() {
   return (
     <header className="mb-5 flex items-end justify-between gap-3">
       <div className="min-w-0">
-        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-hud-dim">{label}</p>
+        <p className="font-display text-xs font-semibold tracking-wider text-hud-muted">{label}</p>
         <h1 className="font-display text-2xl font-semibold tracking-wide">Hoy</h1>
         <Ornament className="mt-1" />
       </div>

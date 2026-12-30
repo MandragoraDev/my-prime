@@ -23,7 +23,7 @@
   /* Texto: mármol / hueso */
   --color-hud-text: #e8e4dc;
   --color-hud-muted: #ada79d;
-  --color-hud-dim: #857f76;
+  --color-hud-dim: #918b81;
 
   /* Acento de interfaz (navegación, foco, acciones primarias): bronce */
   --color-hud-accent: #cea17a;
@@ -109,7 +109,7 @@
   }
 }
 
-/* Personaje en pixel art: respira (el torso baja 1 px de la rejilla) y parpadea. */
+/* Personaje en pixel art: respira (el torso baja 1 px de la rejilla) y parpadea; el equipo legendario destella. */
 .hero-breathe {
   animation: hero-breathe 1.8s step-end infinite;
 }
@@ -117,6 +117,20 @@
 .hero-blink {
   opacity: 0;
   animation: hero-blink 5s step-end infinite;
+}
+
+.hero-aura {
+  animation: hero-aura 3.6s ease-in-out infinite;
+}
+
+@keyframes hero-aura {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.9;
+  }
 }
 
 @keyframes hero-breathe {
@@ -144,7 +158,8 @@
 @media (prefers-reduced-motion: reduce) {
   .rested-bar,
   .hero-breathe,
-  .hero-blink {
+  .hero-blink,
+  .hero-aura {
     animation: none;
   }
 }

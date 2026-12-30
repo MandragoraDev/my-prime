@@ -15,7 +15,7 @@ export function PageHeader({
     <header className="mb-5 flex items-end justify-between gap-3">
       <div>
         {eyebrow && (
-          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-hud-dim">{eyebrow}</p>
+          <p className="font-display text-xs font-semibold tracking-wider text-hud-muted">{eyebrow}</p>
         )}
         <h1 className="font-display text-2xl font-semibold tracking-wide">{title}</h1>
         <Ornament className="mt-1" />

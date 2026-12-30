@@ -88,7 +88,7 @@ export function AccountPanel() {
                 >
                   {PHASE_LABEL[sync.phase]}
                 </span>{" "}
-                · última sync {timeAgo(sync.lastSyncAt, now)} · {pending} pendientes
+                · última copia {timeAgo(sync.lastSyncAt, now)} · {pending} cambios por subir
               </p>
             </div>
           </div>

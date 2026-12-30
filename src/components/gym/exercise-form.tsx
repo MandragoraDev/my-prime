@@ -204,7 +204,7 @@ function ExerciseForm({
                 {uploading ? <Loader2 className="animate-spin" /> : <ImagePlus />}
                 {uploading ? "Procesando…" : "Elegir foto"}
               </Button>
-              <p className="mt-1.5 text-[11px] text-hud-dim">Se comprime a 640 px. Con sesión iniciada se sube a Supabase Storage.</p>
+              <p className="mt-1.5 text-[11px] text-hud-dim">Se guarda en tamaño reducido. Con cuenta, también en la nube.</p>
             </div>
           ) : (
             <div className="relative flex-1">

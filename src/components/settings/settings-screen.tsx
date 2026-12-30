@@ -7,7 +7,6 @@ import { useState, useSyncExternalStore } from "react";
 import { PixelHero } from "@/components/rpg/pixel-hero";
 import { AccountPanel, wipe } from "@/components/settings/account-panel";
 import { PreferencesPanel } from "@/components/settings/preferences-panel";
-import { SystemStatus } from "@/components/system/system-status";
 import { Eyebrow } from "@/components/ui/badges";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form";
@@ -28,7 +27,6 @@ export function SettingsScreen() {
       <PreferencesPanel />
       <InstallPanel />
       <DataPanel />
-      <SystemStatus />
     </div>
   );
 }
@@ -73,7 +71,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
         <p className="text-sm text-hud-muted">
           Tu personaje viste según tu clase
           {character && <span className="text-hud-text"> ({character.characterClass.name})</span>} y mejora su equipo en los
-          niveles 5 y 10.
+          niveles 5, 10 y 20.
         </p>
       </div>
       <form
@@ -154,7 +152,7 @@ function DataPanel() {
       <Eyebrow>Datos</Eyebrow>
       <p className="mt-2 text-sm text-hud-muted">
         {counts
-          ? `${counts.sessions} entrenos · ${counts.logs} registros de hábitos · ${counts.xp} entradas de XP en este dispositivo.`
+          ? `${counts.sessions} entrenos · ${counts.logs} registros de hábitos · ${counts.xp} registros de XP en este dispositivo.`
           : "Contando…"}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">

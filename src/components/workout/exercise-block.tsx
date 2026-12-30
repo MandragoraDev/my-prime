@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Hourglass, Minus, MoreHorizontal, Pin, Plus, Target } from "lucide-react";
+import { ArrowUpRight, CircleHelp, Hourglass, Minus, MoreHorizontal, Pin, Plus, Target } from "lucide-react";
 import { useState } from "react";
 import { ExerciseThumb } from "@/components/gym/exercise-thumb";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,15 @@ import { updateExercise } from "@/lib/gym/exercises";
 import { updateTemplateExercise } from "@/lib/gym/templates";
 import { addSet, removeExerciseFromSession, removeLastSet } from "@/lib/gym/workout";
 import { cn } from "@/lib/utils";
-import type { WorkoutSession } from "@/types/db";
+import type { WorkoutSession, WorkoutSet } from "@/types/db";
+
+/** Peso de la última serie efectiva ya hecha antes de esta: se sugiere en las siguientes. */
+function weightDoneBefore(sets: WorkoutSet[], set: WorkoutSet, allowZero: boolean): number | null {
+  const done = sets
+    .slice(0, sets.indexOf(set))
+    .filter((s) => s.completed_at && s.set_type === "working" && (allowZero || s.weight > 0));
+  return done.at(-1)?.weight ?? null;
+}
 
 /** Bloque de un ejercicio en el entreno activo: notas fijadas, meta de hoy y series. */
 export function ExerciseBlock({
@@ -30,6 +38,7 @@ export function ExerciseBlock({
 }) {
   const { exercise, sets, suggestion, targets, previous, templateExercise, stall } = item;
   const [menuOpen, setMenuOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [editingNotes, setEditingNotes] = useState(false);
   const [notes, setNotes] = useState(exercise.pinned_notes ?? "");
 
@@ -37,6 +46,7 @@ export function ExerciseBlock({
   const prevWarmup = previous?.warmup ?? [];
   let workingIndex = 0;
   let warmupIndex = 0;
+  const bodyweight = exercise.equipment_type === "bodyweight";
 
   const increase = suggestion.kind === "increase" || suggestion.kind === "bodyweight_up";
   const done = sets.filter((s) => s.completed_at).length;
@@ -118,12 +128,19 @@ export function ExerciseBlock({
       {exercise.equipment_type === "barbell" && <PlateHint weight={suggestion.weight} />}
 
       <div className="mt-3">
-        <div className="grid grid-cols-[2rem_minmax(0,1fr)_4.25rem_3.5rem_2.75rem_2.75rem] gap-1.5 px-1 pb-1 text-center font-mono text-[10px] tracking-wider text-hud-dim uppercase">
+        <div className="grid grid-cols-[1.75rem_minmax(2.25rem,1fr)_minmax(0,4.25rem)_minmax(0,3.5rem)_2.5rem_2.5rem] gap-1.5 px-1 pb-1 text-center font-mono text-[10px] text-hud-dim uppercase">
           <span>Serie</span>
-          <span>Anterior</span>
-          <span title={WEIGHT_MODE_LABEL[exercise.weight_mode]}>{exercise.weight_mode === "per_hand" ? "kg/m" : "kg"}</span>
+          <span>Antes</span>
+          <span title={WEIGHT_MODE_LABEL[exercise.weight_mode]}>{exercise.weight_mode === "per_hand" ? "kg/mano" : "kg"}</span>
           <span>Reps</span>
-          <span>RIR</span>
+          <button
+            type="button"
+            onClick={() => setHelpOpen(true)}
+            className="relative inline-flex items-center justify-center gap-0.5 uppercase before:absolute before:-inset-x-1 before:-inset-y-2.5"
+            aria-label="Qué es el RIR y cómo anotar una serie"
+          >
+            RIR <CircleHelp className="size-3" aria-hidden />
+          </button>
           <span aria-hidden>✓</span>
         </div>
         <div className="space-y-1">
@@ -131,7 +148,7 @@ export function ExerciseBlock({
             const warmup = set.set_type === "warmup";
             const index = warmup ? warmupIndex++ : workingIndex++;
             const ghost = warmup ? prevWarmup[index] : prevWorking[index];
-            const placeholderWeight = warmup ? (ghost?.weight ?? null) : (suggestion.weight ?? ghost?.weight ?? null);
+            const placeholderWeight = warmup ? (ghost?.weight ?? null) : (weightDoneBefore(sets, set, bodyweight) ?? suggestion.weight ?? ghost?.weight ?? null);
             const placeholderReps = warmup
               ? (ghost?.reps ?? null)
               : suggestion.kind === "increase"
@@ -145,6 +162,7 @@ export function ExerciseBlock({
                 ghost={ghost}
                 placeholderWeight={placeholderWeight}
                 placeholderReps={placeholderReps}
+                requireWeight={!bodyweight}
                 restSeconds={targets.restSeconds}
                 exerciseName={exercise.name}
               />
@@ -166,6 +184,36 @@ export function ExerciseBlock({
           </Button>
         </div>
       </div>
+
+      <Sheet open={helpOpen} onClose={() => setHelpOpen(false)} title="Cómo anotar una serie">
+        <dl className="space-y-3 text-sm">
+          <div>
+            <dt className="font-semibold">RIR: repeticiones en reserva</dt>
+            <dd className="mt-0.5 text-hud-muted">
+              Cuántas más podrías haber hecho al terminar la serie. 0 es que no salía ni una más; 2 es que te quedaban dos.
+              Es opcional: toca la casilla para cambiarlo.
+            </dd>
+          </div>
+          <div>
+            <dt className="font-semibold">Calentamiento (W)</dt>
+            <dd className="mt-0.5 text-hud-muted">
+              Toca el número de la serie para marcarla como calentamiento. No cuenta para tus kilos ni tus récords.
+            </dd>
+          </div>
+          <div>
+            <dt className="font-semibold">Números en gris</dt>
+            <dd className="mt-0.5 text-hud-muted">
+              Son la sugerencia de hoy. Si haces justo eso, toca ✓ sin escribir nada.
+            </dd>
+          </div>
+          {exercise.weight_mode === "per_hand" && (
+            <div>
+              <dt className="font-semibold">kg/mano</dt>
+              <dd className="mt-0.5 text-hud-muted">El peso de una sola mancuerna, no el de las dos juntas.</dd>
+            </div>
+          )}
+        </dl>
+      </Sheet>
 
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={exercise.name}>
         <div className="space-y-4">

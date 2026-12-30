@@ -1,16 +1,21 @@
 /*
- * Personaje en pixel art (original, dibujado en código). Rejilla de 24×32:
+ * Personaje en pixel art (original, dibujado en código). Rejilla de 24×34
+ * (las filas −2 y −1 son aire para cimeras y sombreros):
  * se pintan las piezas por capas (capa, piernas, torso, brazos, cabeza, pelo,
  * casco, armas, escudo) y al final se añade un contorno automático de 1 px.
  *
  * Cada clase (ver classes.ts) tiene su equipo; el nivel lo mejora:
- * capa desde el nivel 5 y remates dorados desde el 10.
+ * capa y hombreras (5), arma y casco mejores con remates dorados (10) y
+ * equipo legendario con destellos (20).
  */
 
 export const SPRITE_WIDTH = 24;
-export const SPRITE_HEIGHT = 32;
+/** Primera fila: hay dos por encima de la 0. */
+export const SPRITE_TOP = -2;
+export const SPRITE_HEIGHT = 34;
+const SPRITE_BOTTOM = SPRITE_TOP + SPRITE_HEIGHT;
 /** Encuadre de busto (cabeza y hombros) para retratos pequeños. */
-export const BUST_VIEWBOX = "2 0 20 20";
+export const BUST_VIEWBOX = "2 -2 20 20";
 /** Desde esta fila el sprite queda quieto (piernas): lo de arriba "respira". */
 const FEET_ROW = 21;
 
@@ -30,6 +35,8 @@ export interface HeroSprite {
   lids: SpriteRun[];
   /** Sombra en el suelo, semitransparente. */
   shadow: SpriteRun[];
+  /** Destellos del equipo legendario (nivel 20). */
+  aura: SpriteRun[];
 }
 
 interface Ramp {
@@ -64,6 +71,7 @@ const MAT = {
   frost: ramp("#e6f4fb", "#a4c3d3", "#6f93a6"),
   arcane: ramp("#f4e3ff", "#cda8ea", "#9470b4"),
   bone: ramp("#f6f0e4", "#ddd3c0", "#b3a78f"),
+  dusk: ramp("#96909f", "#6b6675", "#494552"),
 } satisfies Record<string, Ramp>;
 
 const HAIR = {
@@ -84,13 +92,13 @@ class PixelGrid {
   private readonly px: (string | null)[] = new Array<string | null>(SPRITE_WIDTH * SPRITE_HEIGHT).fill(null);
 
   get(x: number, y: number): string | null {
-    if (x < 0 || y < 0 || x >= SPRITE_WIDTH || y >= SPRITE_HEIGHT) return null;
-    return this.px[y * SPRITE_WIDTH + x];
+    if (x < 0 || y < SPRITE_TOP || x >= SPRITE_WIDTH || y >= SPRITE_BOTTOM) return null;
+    return this.px[(y - SPRITE_TOP) * SPRITE_WIDTH + x];
   }
 
   set(x: number, y: number, color: string | null): void {
-    if (x < 0 || y < 0 || x >= SPRITE_WIDTH || y >= SPRITE_HEIGHT) return;
-    this.px[y * SPRITE_WIDTH + x] = color;
+    if (x < 0 || y < SPRITE_TOP || x >= SPRITE_WIDTH || y >= SPRITE_BOTTOM) return;
+    this.px[(y - SPRITE_TOP) * SPRITE_WIDTH + x] = color;
   }
 
   rect(x: number, y: number, w: number, h: number, color: string): void {
@@ -114,7 +122,7 @@ class PixelGrid {
   /** Contorno de 1 px alrededor de la silueta (vecinos en cruz). */
   outline(color: string): void {
     const add: Point[] = [];
-    for (let y = 0; y < SPRITE_HEIGHT; y++) {
+    for (let y = SPRITE_TOP; y < SPRITE_BOTTOM; y++) {
       for (let x = 0; x < SPRITE_WIDTH; x++) {
         if (this.get(x, y)) continue;
         if (this.get(x - 1, y) || this.get(x + 1, y) || this.get(x, y - 1) || this.get(x, y + 1)) add.push([x, y]);
@@ -162,7 +170,7 @@ type Headgear =
   | "antlers"
   | "circlet"
   | "headband";
-type Weapon = "none" | "stick" | "spear" | "gladius" | "axes" | "runeblade" | "mace" | "orb_staff" | "totem" | "leaf_staff" | "daggers" | "bow";
+type Weapon = "none" | "stick" | "spear" | "gladius" | "axes" | "runeblade" | "mace" | "orb_staff" | "totem" | "leaf_staff" | "daggers" | "bow" | "bo";
 type Offhand = "none" | "aspis" | "kite";
 
 interface Kit {
@@ -181,97 +189,150 @@ interface Kit {
   pants: Ramp;
   boots: Ramp;
   cape: Ramp;
+  /** Color de los destellos y filos legendarios. */
+  glow: Ramp;
 }
 
 const KITS: Record<string, Kit> = {
   // Aventurero: túnica de lana y bastón de caminante.
   novice: {
     outfit: "tunic", hair: "short", hairColor: HAIR.brown, head: "none", weapon: "stick", offhand: "none",
-    main: MAT.wool, accent: MAT.terracotta, trim: MAT.leather, pants: MAT.leather, boots: MAT.darkLeather, cape: MAT.wool,
+    main: MAT.wool, accent: MAT.terracotta, trim: MAT.leather, pants: MAT.leather, boots: MAT.darkLeather, cape: MAT.wool, glow: MAT.gold,
   },
   // Guerrero Protección: hoplita con coraza de lino, casco corintio, lanza y escudo de bronce.
   protection_warrior: {
     outfit: "plate", hair: "none", hairColor: HAIR.brown, head: "corinthian", weapon: "spear", offhand: "aspis",
-    main: MAT.linen, accent: MAT.terracotta, trim: MAT.bronze, pants: MAT.bronze, boots: MAT.leather, cape: MAT.terracotta,
+    main: MAT.linen, accent: MAT.terracotta, trim: MAT.bronze, pants: MAT.bronze, boots: MAT.leather, cape: MAT.terracotta, glow: MAT.gold,
   },
   // Guerrero Armas: centurión con gálea de cimera transversal y gladius.
   arms_warrior: {
     outfit: "plate", hair: "none", hairColor: HAIR.black, head: "galea", weapon: "gladius", offhand: "none",
-    main: MAT.iron, accent: MAT.terracotta, trim: MAT.bronze, pants: MAT.leather, boots: MAT.darkLeather, cape: MAT.terracotta,
+    main: MAT.iron, accent: MAT.terracotta, trim: MAT.bronze, pants: MAT.leather, boots: MAT.darkLeather, cape: MAT.terracotta, glow: MAT.terracotta,
   },
   // Guerrero Furia: melena salvaje, cinta y dos hachas.
   fury_warrior: {
     outfit: "leather", hair: "wild", hairColor: HAIR.red, head: "headband", weapon: "axes", offhand: "none",
-    main: MAT.leather, accent: MAT.terracotta, trim: MAT.iron, pants: MAT.darkLeather, boots: MAT.darkLeather, cape: MAT.charcoal,
+    main: MAT.leather, accent: MAT.terracotta, trim: MAT.iron, pants: MAT.darkLeather, boots: MAT.darkLeather, cape: MAT.charcoal, glow: MAT.terracotta,
   },
   // Caballero de la Muerte: placas oscuras, yelmo con cuernos y hoja rúnica.
   death_knight: {
     outfit: "plate", hair: "none", hairColor: HAIR.white, head: "horned", weapon: "runeblade", offhand: "none",
-    main: MAT.steel, accent: MAT.plum, trim: MAT.frost, pants: MAT.steel, boots: MAT.steel, cape: MAT.charcoal,
+    main: MAT.steel, accent: MAT.plum, trim: MAT.frost, pants: MAT.steel, boots: MAT.steel, cape: MAT.plum, glow: MAT.frost,
   },
   // Paladín: armadura clara, tabardo de lino, maza y escudo con sol.
   paladin: {
     outfit: "plate", hair: "short", hairColor: HAIR.blond, head: "circlet", weapon: "mace", offhand: "kite",
-    main: MAT.iron, accent: MAT.linen, trim: MAT.gold, pants: MAT.iron, boots: MAT.leather, cape: MAT.linen,
+    main: MAT.iron, accent: MAT.linen, trim: MAT.gold, pants: MAT.iron, boots: MAT.leather, cape: MAT.linen, glow: MAT.gold,
   },
   // Mago Arcano: túnica ciruela, sombrero y bastón con orbe.
   arcane_mage: {
     outfit: "robe", hair: "long", hairColor: HAIR.white, head: "wizard", weapon: "orb_staff", offhand: "none",
-    main: MAT.plum, accent: MAT.slate, trim: MAT.gold, pants: MAT.plum, boots: MAT.darkLeather, cape: MAT.slate,
+    main: MAT.plum, accent: MAT.slate, trim: MAT.gold, pants: MAT.plum, boots: MAT.darkLeather, cape: MAT.slate, glow: MAT.arcane,
   },
-  // Pícaro Estratega: capucha, máscara y dos dagas.
+  // Pícaro Estratega: capucha gris malva, pañuelo terracota y dos dagas.
   strategist_rogue: {
     outfit: "leather", hair: "none", hairColor: HAIR.black, head: "hood_mask", weapon: "daggers", offhand: "none",
-    main: MAT.darkLeather, accent: MAT.charcoal, trim: MAT.iron, pants: MAT.charcoal, boots: MAT.darkLeather, cape: MAT.charcoal,
+    main: MAT.leather, accent: MAT.terracotta, trim: MAT.iron, pants: MAT.dusk, boots: MAT.darkLeather, cape: MAT.dusk, glow: MAT.laurel,
   },
   // Cazador de Bestias: capucha laurel, arco y carcaj.
   beast_hunter: {
     outfit: "leather", hair: "short", hairColor: HAIR.brown, head: "hood", weapon: "bow", offhand: "none",
-    main: MAT.leather, accent: MAT.laurel, trim: MAT.bronze, pants: MAT.darkLeather, boots: MAT.leather, cape: MAT.laurel,
+    main: MAT.leather, accent: MAT.laurel, trim: MAT.bronze, pants: MAT.darkLeather, boots: MAT.leather, cape: MAT.laurel, glow: MAT.laurel,
   },
-  // Monje Viajero del Viento: moño, kimono de lino y vendas en las manos.
+  // Monje Viajero del Viento: moño, kimono de lino, cuentas al pecho y bastón largo.
   windwalker_monk: {
-    outfit: "gi", hair: "topknot", hairColor: HAIR.black, head: "none", weapon: "none", offhand: "none",
-    main: MAT.linen, accent: MAT.laurel, trim: MAT.leather, pants: MAT.linen, boots: MAT.leather, cape: MAT.slate,
+    outfit: "gi", hair: "topknot", hairColor: HAIR.black, head: "none", weapon: "bo", offhand: "none",
+    main: MAT.linen, accent: MAT.laurel, trim: MAT.leather, pants: MAT.linen, boots: MAT.leather, cape: MAT.slate, glow: MAT.frost,
   },
   // Chamán Restauración: túnica pizarra, plumas y bastón tótem.
   restoration_shaman: {
     outfit: "robe", hair: "long", hairColor: HAIR.black, head: "feathers", weapon: "totem", offhand: "none",
-    main: MAT.slate, accent: MAT.terracotta, trim: MAT.bone, pants: MAT.slate, boots: MAT.leather, cape: MAT.terracotta,
+    main: MAT.slate, accent: MAT.terracotta, trim: MAT.bone, pants: MAT.slate, boots: MAT.leather, cape: MAT.terracotta, glow: MAT.frost,
   },
   // Druida del Equilibrio: astas, túnica laurel y bastón con hojas.
   balance_druid: {
     outfit: "robe", hair: "long", hairColor: HAIR.brown, head: "antlers", weapon: "leaf_staff", offhand: "none",
-    main: MAT.laurel, accent: MAT.leather, trim: MAT.bronze, pants: MAT.laurel, boots: MAT.leather, cape: MAT.leather,
+    main: MAT.laurel, accent: MAT.leather, trim: MAT.bronze, pants: MAT.laurel, boots: MAT.leather, cape: MAT.leather, glow: MAT.arcane,
   },
 };
 
-export type GearTier = 0 | 1 | 2;
+export type GearTier = 0 | 1 | 2 | 3;
 
-/** Mejora del equipo por nivel: 0 recluta, 1 capa (nivel 5), 2 remates dorados (nivel 10). */
+/** Mejora del equipo por nivel: 0 recluta, 1 veterano (5), 2 héroe (10), 3 leyenda (20). */
 export function gearTier(level: number): GearTier {
+  if (level >= 20) return 3;
   if (level >= 10) return 2;
   if (level >= 5) return 1;
   return 0;
 }
 
 export const GEAR_TIER_LABEL: Record<GearTier, { name: string; next: string | null }> = {
-  0: { name: "Recluta", next: "Capa en el nivel 5" },
-  1: { name: "Veterano", next: "Remates dorados en el nivel 10" },
-  2: { name: "Héroe", next: null },
+  0: { name: "Recluta", next: "Capa y hombreras en el nivel 5" },
+  1: { name: "Veterano", next: "Mejor arma y casco en el nivel 10" },
+  2: { name: "Héroe", next: "Equipo legendario en el nivel 20" },
+  3: { name: "Leyenda", next: null },
 };
+
+/** Piezas que cambian por completo al subir de equipo. */
+const TIER_KITS: Record<string, Partial<Record<1 | 2 | 3, Partial<Kit>>>> = {
+  novice: { 1: { head: "headband", cape: MAT.terracotta }, 2: { weapon: "gladius" }, 3: { head: "circlet" } },
+  windwalker_monk: { 2: { head: "headband" } },
+};
+
+function kitFor(classId: string, tier: GearTier): Kit {
+  let kit: Kit = KITS[classId] ?? KITS.novice;
+  for (const t of [1, 2, 3] as const) if (tier >= t) kit = { ...kit, ...TIER_KITS[classId]?.[t] };
+  return tier >= 2 && kit.trim !== MAT.frost ? { ...kit, trim: MAT.gold } : kit;
+}
 
 // ---------------------------------------------------------------------------
 // Piezas
 // ---------------------------------------------------------------------------
 
-function drawCape(g: PixelGrid, c: Ramp, gold: boolean) {
+function drawCape(g: PixelGrid, c: Ramp, trim: Ramp, tier: GearTier) {
   g.rect(6, 13, 12, 3, c.shade);
   g.rect(5, 16, 14, 12, c.base);
   g.vline(5, 16, 27, c.light);
   g.vline(18, 16, 27, c.shade);
   g.vline(11, 21, 27, c.shade);
-  g.hline(5, 18, 27, gold ? MAT.gold.base : c.shade);
+  g.hline(5, 18, 27, tier >= 2 ? trim.base : c.shade);
+  if (tier >= 3) {
+    // Capa legendaria: más ancha y ribeteada
+    g.vline(4, 18, 27, trim.shade);
+    g.vline(19, 18, 27, trim.shade);
+    g.hline(4, 19, 27, trim.base);
+  }
+}
+
+/** Hombreras: aparecen en el nivel 5 y crecen en el 10 y el 20. */
+function drawPauldrons(g: PixelGrid, kit: Kit, tier: GearTier) {
+  if (tier === 0) return;
+  const byOutfit: Record<Outfit, Ramp> = {
+    plate: kit.main,
+    leather: MAT.bone,
+    robe: kit.accent,
+    gi: kit.accent,
+    tunic: MAT.leather,
+  };
+  const m = byOutfit[kit.outfit];
+  g.rect(5, 13, 4, 2, m.base);
+  g.rect(15, 13, 4, 2, m.base);
+  g.vline(18, 13, 14, m.shade);
+  g.points(m.light, [5, 13], [6, 13]);
+  g.hline(5, 8, 15, kit.trim.base);
+  g.hline(15, 18, 15, kit.trim.base);
+  if (tier >= 2) {
+    g.rect(4, 13, 1, 3, m.light);
+    g.rect(19, 13, 1, 3, m.shade);
+    g.hline(4, 8, 16, kit.trim.base);
+    g.hline(15, 19, 16, kit.trim.base);
+    g.hline(5, 8, 15, m.base);
+    g.hline(15, 18, 15, m.base);
+  }
+  if (tier >= 3) {
+    g.points(kit.glow.light, [6, 14], [17, 14]);
+    g.points(kit.trim.light, [4, 12], [19, 12]);
+  }
 }
 
 function drawLegs(g: PixelGrid, pants: Ramp) {
@@ -396,6 +457,12 @@ function drawOutfit(g: PixelGrid, kit: Kit) {
       g.rect(8, 19, 8, 2, accent.base);
       g.hline(8, 15, 20, accent.shade);
       g.points(accent.shade, [13, 21], [14, 21], [14, 22]);
+      // Collar de cuentas
+      g.points(MAT.wood.base, [9, 13], [9, 15], [11, 17], [13, 16], [14, 14]);
+      g.points(MAT.wood.light, [9, 14], [10, 16], [12, 17], [14, 15]);
+      // Rodilleras de tela
+      g.hline(8, 10, 24, accent.base);
+      g.hline(13, 15, 24, accent.base);
       drawArms(g, main, 15, SKIN, MAT.bone);
       break;
     }
@@ -445,7 +512,7 @@ function drawHair(g: PixelGrid, style: HairStyle, h: Ramp) {
   }
 }
 
-function drawHeadgear(g: PixelGrid, kit: Kit) {
+function drawHeadgear(g: PixelGrid, kit: Kit, tier: GearTier) {
   const { trim, accent, main } = kit;
   switch (kit.head) {
     case "none":
@@ -472,6 +539,21 @@ function drawHeadgear(g: PixelGrid, kit: Kit) {
       g.rect(10, 0, 4, 2, accent.base);
       g.hline(10, 13, 1, accent.shade);
       g.set(10, 0, accent.light);
+      if (tier >= 1) {
+        g.rect(8, 0, 8, 2, accent.base);
+        g.hline(8, 15, 1, accent.shade);
+        g.points(accent.light, [8, 0], [9, 0]);
+      }
+      if (tier >= 2) {
+        g.rect(7, -1, 10, 2, accent.base);
+        g.points(accent.light, [7, -1], [8, -1], [9, -1]);
+        g.hline(8, 15, 2, trim.base);
+        g.hline(8, 15, 7, trim.shade);
+      }
+      if (tier >= 3) {
+        g.vline(7, 3, 11, trim.base);
+        g.vline(11, 3, 9, trim.light);
+      }
       return;
     }
     case "galea": {
@@ -488,6 +570,17 @@ function drawHeadgear(g: PixelGrid, kit: Kit) {
       g.rect(5, 0, 14, 2, accent.base);
       g.hline(5, 18, 1, accent.shade);
       g.points(accent.light, [6, 0], [7, 0], [8, 0]);
+      if (tier >= 2) {
+        g.hline(6, 17, -1, accent.base);
+        g.points(accent.light, [7, -1], [8, -1]);
+        g.points(trim.base, [7, 7], [8, 7], [15, 7], [16, 7]);
+      }
+      if (tier >= 3) {
+        g.points(accent.shade, [8, 0], [11, 0], [14, 0], [17, 0]);
+        g.points(trim.light, [11, 4], [12, 4], [11, 5], [12, 5]);
+        g.vline(8, 7, 11, trim.base);
+        g.vline(15, 7, 11, trim.base);
+      }
       return;
     }
     case "horned": {
@@ -502,11 +595,25 @@ function drawHeadgear(g: PixelGrid, kit: Kit) {
       g.points(main.shade, [10, 10], [10, 11], [12, 10], [12, 11], [14, 10], [14, 11]);
       g.points(MAT.bone.base, [6, 6], [5, 5], [4, 4], [4, 3], [4, 2], [5, 1]);
       g.points(MAT.bone.shade, [17, 6], [18, 5], [19, 4], [19, 3], [19, 2], [18, 1]);
+      if (tier >= 1) g.points(trim.base, [11, 3], [12, 3], [11, 4], [12, 4]);
+      if (tier >= 2) {
+        // Cuernos más largos y gruesos
+        g.points(MAT.bone.light, [5, 0], [6, -1], [5, 4], [5, 3]);
+        g.points(MAT.bone.shade, [18, 0], [17, -1], [18, 4], [18, 3]);
+        g.hline(8, 15, 6, trim.shade);
+      }
+      if (tier >= 3) {
+        // Corona de hielo
+        g.points(trim.light, [8, 1], [11, 0], [12, 0], [15, 1]);
+        g.points(trim.base, [8, 2], [9, 2], [11, 1], [12, 1], [11, 2], [12, 2], [14, 2], [15, 2]);
+        g.hline(9, 14, 8, trim.light);
+      }
       return;
     }
     case "hood":
     case "hood_mask": {
-      const c = kit.head === "hood_mask" ? MAT.charcoal : accent;
+      const masked = kit.head === "hood_mask";
+      const c = masked ? MAT.dusk : accent;
       clearEars(g);
       g.hline(10, 13, 0, c.base);
       g.hline(8, 15, 1, c.base);
@@ -519,8 +626,22 @@ function drawHeadgear(g: PixelGrid, kit: Kit) {
       g.rect(6, 13, 12, 2, c.base);
       g.hline(6, 17, 14, c.shade);
       if (kit.head === "hood_mask") {
-        g.rect(8, 10, 8, 3, MAT.darkLeather.shade);
-        g.hline(8, 15, 10, MAT.darkLeather.base);
+        g.rect(8, 10, 8, 3, accent.base);
+        g.hline(8, 15, 12, accent.shade);
+        g.points(accent.light, [8, 10], [9, 10]);
+      }
+      if (tier >= 1) g.points(trim.base, [11, 14], [12, 14]);
+      if (tier >= 2) {
+        g.hline(8, 15, 6, trim.base);
+        g.vline(7, 7, 12, trim.shade);
+        g.vline(16, 7, 12, trim.shade);
+        // Pluma del cazador
+        if (!masked) g.points(MAT.bone.light, [16, 1], [17, 0], [17, 1], [18, -1], [18, 0]);
+      }
+      if (tier >= 3) {
+        g.points(kit.glow.light, [11, 5], [12, 5]);
+        g.points(kit.glow.base, [11, 4], [12, 4]);
+        g.points(trim.light, [11, 14], [12, 14]);
       }
       return;
     }
@@ -534,6 +655,19 @@ function drawHeadgear(g: PixelGrid, kit: Kit) {
       g.points(main.base, [13, 0], [14, 0]);
       g.points(main.light, [9, 3], [10, 2], [11, 1]);
       g.points(main.shade, [14, 3], [13, 2]);
+      if (tier >= 2) {
+        // Copa más alta, con estrellas
+        g.hline(10, 14, 1, main.base);
+        g.hline(11, 14, 0, main.base);
+        g.points(main.base, [13, -1], [14, -1], [15, -1]);
+        g.points(main.light, [10, 1], [11, 0]);
+        g.hline(4, 19, 5, main.base);
+        g.points(trim.light, [12, 2], [6, 5], [17, 5]);
+      }
+      if (tier >= 3) {
+        g.hline(4, 19, 6, trim.base);
+        g.points(kit.glow.light, [15, -1], [12, 1], [10, 3], [14, 3]);
+      }
       return;
     }
     case "feathers": {
@@ -543,6 +677,21 @@ function drawHeadgear(g: PixelGrid, kit: Kit) {
       g.set(14, 0, accent.base);
       g.vline(16, 1, 4, MAT.bone.shade);
       g.set(16, 1, accent.shade);
+      if (tier >= 1) {
+        g.vline(12, -1, 4, MAT.bone.light);
+        g.set(12, -1, main.light);
+      }
+      if (tier >= 2) {
+        g.vline(10, 0, 4, MAT.bone.base);
+        g.set(10, 0, accent.base);
+        g.vline(8, 1, 4, MAT.bone.shade);
+        g.set(8, 1, main.light);
+        g.hline(7, 16, 5, trim.base);
+      }
+      if (tier >= 3) {
+        g.points(kit.glow.light, [8, 1], [10, 0], [12, -1], [14, 0], [16, 1], [11, 5], [12, 5]);
+        g.points(kit.glow.base, [8, 2], [10, 1], [12, 0], [14, 1], [16, 2]);
+      }
       return;
     }
     case "antlers": {
@@ -551,17 +700,45 @@ function drawHeadgear(g: PixelGrid, kit: Kit) {
       g.points(w.shade, [15, 2], [16, 1], [17, 0], [17, 2], [18, 2], [19, 1]);
       g.hline(7, 16, 4, MAT.laurel.base);
       g.points(MAT.laurel.light, [8, 4], [11, 4], [14, 4]);
+      if (tier >= 2) {
+        g.points(w.base, [6, 1], [5, 0], [5, -1], [8, 0], [8, 1], [8, -1]);
+        g.points(w.shade, [17, 1], [18, 0], [18, -1], [15, 0], [15, 1], [15, -1]);
+        g.points(trim.light, [11, 3], [12, 3]);
+      }
+      if (tier >= 3) {
+        g.points(kit.glow.light, [5, -1], [8, -1], [15, -1], [18, -1], [11, 3], [12, 3]);
+        g.points(kit.glow.base, [11, 2], [12, 2]);
+      }
       return;
     }
     case "circlet": {
       g.hline(7, 16, 5, trim.base);
       g.points(trim.light, [8, 5]);
       g.points(MAT.slate.base, [11, 5], [12, 5]);
+      if (tier >= 2) {
+        // Corona
+        g.points(trim.base, [7, 4], [9, 4], [11, 4], [12, 4], [14, 4], [16, 4], [11, 3], [12, 3]);
+        g.points(trim.light, [7, 4], [11, 3]);
+      }
+      if (tier >= 3 && kit.outfit === "plate") {
+        // Halo del paladín
+        g.hline(8, 15, -1, trim.light);
+        g.points(trim.base, [7, 0], [16, 0]);
+      }
       return;
     }
     case "headband": {
       g.hline(7, 16, 5, accent.base);
       g.points(accent.shade, [17, 6], [18, 7]);
+      if (tier >= 2) g.points(trim.light, [11, 5], [12, 5]);
+      if (tier >= 2 && kit.hair === "wild") {
+        // Pintura de guerra
+        g.points(accent.base, [9, 10], [10, 10], [13, 10], [14, 10], [9, 11], [14, 11]);
+      }
+      if (tier >= 3) {
+        g.hline(7, 16, 5, trim.base);
+        g.points(kit.glow.light, [11, 5], [12, 5]);
+      }
       return;
     }
   }
@@ -583,10 +760,12 @@ function handColor(kit: Kit): string {
   return SKIN.base;
 }
 
-function drawWeapon(g: PixelGrid, kit: Kit) {
+function drawWeapon(g: PixelGrid, kit: Kit, tier: GearTier) {
   const hand = handColor(kit);
-  const { trim } = kit;
+  const { trim, glow } = kit;
   const w = MAT.wood;
+  // Filo: hierro hasta el nivel 20, después el brillo de la clase.
+  const edge = tier >= 3 ? glow.light : MAT.iron.light;
   switch (kit.weapon) {
     case "none":
       return;
@@ -597,12 +776,33 @@ function drawWeapon(g: PixelGrid, kit: Kit) {
       fistLeft(g, hand);
       return;
     }
+    case "bo": {
+      g.vline(5, 3, 28, w.base);
+      const cap = tier >= 2 ? trim : MAT.leather;
+      g.vline(5, 3, 5, cap.base);
+      g.vline(5, 26, 28, cap.base);
+      g.set(5, 3, cap.light);
+      if (tier >= 2) g.points(kit.accent.base, [4, 6], [4, 7], [3, 8]);
+      if (tier >= 3) g.points(glow.light, [4, 3], [6, 3], [5, 2], [4, 28], [6, 28]);
+      fistLeft(g, hand);
+      return;
+    }
     case "spear": {
       g.vline(5, 4, 28, w.base);
       g.set(5, 0, MAT.iron.light);
       g.rect(4, 1, 3, 2, MAT.iron.base);
       g.set(4, 1, MAT.iron.light);
       g.set(5, 3, MAT.iron.shade);
+      if (tier >= 2) {
+        g.rect(4, 0, 3, 3, MAT.iron.base);
+        g.points(edge, [5, -1], [4, 0], [4, 1], [3, 2]);
+        g.set(7, 2, MAT.iron.base);
+        g.hline(4, 6, 4, trim.base);
+      }
+      if (tier >= 3) {
+        g.points(edge, [5, 0], [5, 1], [5, 2]);
+        g.points(kit.accent.base, [4, 5], [3, 6], [4, 6], [3, 7]);
+      }
       fistLeft(g, hand);
       return;
     }
@@ -610,6 +810,17 @@ function drawWeapon(g: PixelGrid, kit: Kit) {
       g.set(5, 10, MAT.iron.light);
       g.vline(4, 11, 18, MAT.iron.light);
       g.vline(5, 11, 18, MAT.iron.base);
+      if (tier >= 2) {
+        // Espada larga
+        g.vline(4, 6, 18, edge);
+        g.vline(5, 5, 18, MAT.iron.base);
+        g.points(trim.base, [2, 19], [7, 19]);
+      }
+      if (tier >= 3) {
+        g.vline(3, 7, 18, edge);
+        g.vline(4, 5, 18, MAT.iron.light);
+        g.vline(5, 4, 18, glow.base);
+      }
       g.hline(3, 6, 19, trim.base);
       fistLeft(g, hand);
       g.set(5, 22, trim.base);
@@ -626,6 +837,13 @@ function drawWeapon(g: PixelGrid, kit: Kit) {
         g.vline(mid, 12, 18, MAT.iron.base);
         g.vline(outer, 13, 17, MAT.iron.light);
         g.set(inner, 15, MAT.iron.shade);
+        if (tier >= 2) {
+          const tip = outer < x ? outer - 1 : outer + 1;
+          g.vline(outer, 11, 19, MAT.iron.base);
+          g.vline(tip, 12, 18, edge);
+          g.set(x, 11, trim.base);
+        }
+        if (tier >= 3) g.points(glow.base, [mid, 14], [mid, 15], [mid, 16], [outer, 11], [outer, 19]);
       }
       fistLeft(g, hand);
       fistRight(g, hand);
@@ -636,6 +854,16 @@ function drawWeapon(g: PixelGrid, kit: Kit) {
       g.vline(4, 3, 18, MAT.steel.light);
       g.vline(5, 3, 18, MAT.steel.base);
       g.points(MAT.frost.base, [4, 6], [5, 9], [4, 12], [5, 15]);
+      if (tier >= 2) {
+        g.vline(3, 4, 18, MAT.steel.light);
+        g.set(4, 1, MAT.steel.light);
+        g.points(MAT.frost.light, [4, 5], [4, 7], [4, 10], [4, 13], [4, 16]);
+      }
+      if (tier >= 3) {
+        g.vline(3, 3, 18, MAT.frost.base);
+        g.vline(4, 2, 18, MAT.frost.light);
+        g.points(MAT.frost.light, [2, 6], [2, 11]);
+      }
       g.hline(2, 7, 19, MAT.steel.shade);
       g.points(MAT.steel.shade, [2, 18], [7, 18]);
       fistLeft(g, hand);
@@ -648,6 +876,15 @@ function drawWeapon(g: PixelGrid, kit: Kit) {
       g.set(4, 10, MAT.iron.light);
       g.hline(4, 6, 12, trim.base);
       g.set(5, 9, MAT.iron.shade);
+      if (tier >= 2) {
+        const m = tier >= 3 ? MAT.gold : MAT.iron;
+        g.rect(3, 8, 5, 4, m.base);
+        g.points(m.light, [3, 8], [4, 8], [3, 9]);
+        g.points(m.shade, [7, 11], [6, 11], [7, 10]);
+        g.hline(4, 6, 7, trim.base);
+        g.hline(4, 6, 12, trim.base);
+      }
+      if (tier >= 3) g.points(glow.light, [5, 6], [5, 9], [5, 10]);
       fistLeft(g, hand);
       return;
     }
@@ -658,6 +895,13 @@ function drawWeapon(g: PixelGrid, kit: Kit) {
       g.set(4, 2, MAT.arcane.light);
       g.set(5, 3, MAT.arcane.light);
       g.set(6, 4, MAT.arcane.shade);
+      if (tier >= 2) {
+        g.rect(3, 1, 4, 4, MAT.arcane.base);
+        g.points(MAT.arcane.light, [3, 1], [4, 1], [3, 2], [4, 2]);
+        g.points(MAT.arcane.shade, [6, 4], [5, 4]);
+        g.points(trim.base, [2, 4], [2, 5], [3, 5], [4, 5], [6, 5], [7, 5], [7, 4]);
+      }
+      if (tier >= 3) g.points(MAT.arcane.light, [2, 0], [5, 0], [5, 3], [2, 2], [4, 0]);
       fistLeft(g, hand);
       return;
     }
@@ -668,6 +912,17 @@ function drawWeapon(g: PixelGrid, kit: Kit) {
       g.set(5, 4, w.shade);
       g.vline(3, 3, 5, MAT.bone.base);
       g.set(3, 5, kit.accent.base);
+      if (tier >= 2) {
+        g.rect(3, 0, 4, 5, w.light);
+        g.points(EYE, [4, 2], [6, 2]);
+        g.hline(3, 6, 0, trim.base);
+        g.hline(3, 6, 4, trim.base);
+        g.vline(2, 2, 6, MAT.bone.base);
+        g.set(2, 6, kit.accent.base);
+        g.points(MAT.bone.base, [3, 6], [3, 7]);
+        g.set(3, 8, kit.accent.base);
+      }
+      if (tier >= 3) g.points(glow.light, [4, 2], [6, 2], [4, -1], [5, -1], [5, 9], [5, 12], [5, 15]);
       fistLeft(g, hand);
       return;
     }
@@ -676,6 +931,13 @@ function drawWeapon(g: PixelGrid, kit: Kit) {
       g.points(w.base, [4, 3], [4, 2], [5, 1], [6, 1], [7, 2]);
       g.points(MAT.laurel.base, [3, 1], [3, 3], [6, 3], [7, 0]);
       g.points(MAT.laurel.light, [3, 2], [8, 1]);
+      if (tier >= 2) {
+        // Media luna
+        g.points(trim.base, [3, 0], [2, 1], [2, 2], [2, 3], [3, 4], [4, 4]);
+        g.points(trim.light, [4, 0], [2, 2]);
+        g.points(kit.main.light, [4, 7], [6, 9], [4, 11]);
+      }
+      if (tier >= 3) g.points(glow.light, [4, 2], [5, 2], [4, 3], [3, 2], [5, 3], [2, 2]);
       fistLeft(g, hand);
       return;
     }
@@ -686,13 +948,35 @@ function drawWeapon(g: PixelGrid, kit: Kit) {
       g.vline(5, 23, 25, MAT.iron.light);
       g.hline(17, 19, 22, trim.shade);
       g.vline(18, 23, 25, MAT.iron.light);
+      if (tier >= 1) {
+        g.set(5, 26, MAT.iron.light);
+        g.set(18, 26, MAT.iron.light);
+      }
+      if (tier >= 2) {
+        g.vline(4, 23, 26, edge);
+        g.vline(19, 23, 26, edge);
+        g.points(MAT.iron.base, [5, 27], [18, 27]);
+        g.points(trim.base, [3, 22], [20, 22]);
+      }
+      if (tier >= 3) {
+        g.vline(5, 23, 28, glow.base);
+        g.vline(18, 23, 28, glow.base);
+      }
       return;
     }
     case "bow": {
       g.points(w.base, [18, 11], [19, 12], [19, 13], [19, 27], [19, 28], [18, 29]);
       g.vline(20, 14, 26, w.base);
       g.set(20, 14, w.light);
-      g.vline(18, 12, 28, MAT.bone.shade);
+      g.vline(18, 12, 28, tier >= 3 ? glow.light : MAT.bone.shade);
+      if (tier >= 2) {
+        // Palas largas y curvas con puntas doradas
+        g.points(w.base, [18, 9], [19, 10], [20, 11], [21, 12], [21, 27], [20, 28]);
+        g.vline(21, 13, 26, w.base);
+        g.vline(20, 14, 26, w.shade);
+        g.points(trim.base, [18, 9], [19, 10], [18, 29], [19, 28], [21, 19], [21, 20], [21, 21]);
+      }
+      if (tier >= 3) g.points(glow.base, [21, 14], [21, 16], [21, 24], [21, 26]);
       fistRight(g, hand, 4);
       return;
     }
@@ -727,6 +1011,7 @@ function drawOffhand(g: PixelGrid, kit: Kit, gold: boolean) {
     for (const [y, x1, x2] of disc) g.hline(x1, x2, y, rim);
     for (const [y, x1, x2] of disc.slice(1, -1)) g.hline(x1 + 1, x2 - 1, y, m.base);
     g.points(m.light, [16, 14], [16, 15], [17, 13], [15, 16]);
+    if (gold) g.points(MAT.gold.light, [18, 12], [14, 17], [18, 21], [22, 17]);
     // Lambda
     g.points(kit.accent.base, [18, 15], [17, 16], [19, 16], [16, 17], [20, 17], [16, 18], [20, 18]);
   }
@@ -760,20 +1045,19 @@ function drawOffhand(g: PixelGrid, kit: Kit, gold: boolean) {
 
 /** Sprite del personaje para una clase (id de classes.ts) y un nivel. */
 export function buildHeroSprite(classId: string, level: number): HeroSprite {
-  const base = KITS[classId] ?? KITS.novice;
   const tier = gearTier(level);
-  const gold = tier >= 2;
-  const kit: Kit = gold && base.trim !== MAT.frost ? { ...base, trim: MAT.gold } : base;
+  const kit = kitFor(classId, tier);
 
   const g = new PixelGrid();
-  if (tier >= 1) drawCape(g, kit.cape, gold);
+  if (tier >= 1) drawCape(g, kit.cape, kit.trim, tier);
   drawBackItems(g, kit);
   drawOutfit(g, kit);
+  drawPauldrons(g, kit, tier);
   drawHead(g);
   drawHair(g, kit.hair, kit.hairColor);
-  drawHeadgear(g, kit);
-  drawWeapon(g, kit);
-  drawOffhand(g, kit, gold);
+  drawHeadgear(g, kit, tier);
+  drawWeapon(g, kit, tier);
+  drawOffhand(g, kit, tier >= 2);
   g.outline(OUTLINE);
 
   // Parpadeo: el párpado toma el color de la piel junto al ojo.
@@ -784,8 +1068,8 @@ export function buildHeroSprite(classId: string, level: number): HeroSprite {
     lids.push({ x: 10, y: 8, w: 1, color: left }, { x: 13, y: 8, w: 1, color: right });
   }
 
-  const body = g.runs(0, FEET_ROW - 1);
-  const feet = g.runs(FEET_ROW, SPRITE_HEIGHT - 1);
+  const body = g.runs(SPRITE_TOP, FEET_ROW - 1);
+  const feet = g.runs(FEET_ROW, SPRITE_BOTTOM - 1);
 
   const shadow = new PixelGrid();
   for (const [y, x1, x2] of [
@@ -795,5 +1079,13 @@ export function buildHeroSprite(classId: string, level: number): HeroSprite {
     for (let x = x1; x <= x2; x++) if (!g.get(x, y)) shadow.set(x, y, GROUND);
   }
 
-  return { body, feet, lids, shadow: shadow.runs(28, 29) };
+  const aura = new PixelGrid();
+  if (tier >= 3) {
+    const sparks: Point[] = [[1, 4], [0, 10], [1, 17], [0, 24], [22, 3], [23, 9], [22, 25], [3, 30], [20, 30]];
+    sparks.forEach(([x, y], i) => {
+      if (!g.get(x, y)) aura.set(x, y, i % 2 ? kit.glow.base : kit.glow.light);
+    });
+  }
+
+  return { body, feet, lids, shadow: shadow.runs(28, 29), aura: aura.runs(SPRITE_TOP, SPRITE_BOTTOM - 1) };
 }

@@ -3,7 +3,7 @@
 import { Download, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/form";
+import { Field, Input, PasswordInput } from "@/components/ui/form";
 import { Panel } from "@/components/ui/panel";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { exportLocalData } from "@/lib/db/export";
@@ -66,9 +66,8 @@ export function DeleteAccountScreen() {
       </Button>
       <Field label="Tu contraseña">
         {(id) => (
-          <Input
+          <PasswordInput
             id={id}
-            type="password"
             autoComplete="current-password"
             required
             value={password}
