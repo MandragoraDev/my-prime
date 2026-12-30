@@ -118,6 +118,23 @@ export function TodayWorkoutCard() {
               <Button onClick={() => void start(null)}>Entreno libre</Button>
             </div>
           </div>
+        ) : data.doneToday ? (
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <p className="min-w-0 text-sm text-hud-muted">
+              La próxima vez toca{" "}
+              <span className="font-medium text-hud-text">
+                {data.chosen && !data.freeChosen ? data.chosen.name : "entreno libre"}
+              </span>
+              .
+            </p>
+            <Button
+              size="sm"
+              disabled={!!data.chosen && !data.freeChosen && data.names.length === 0}
+              onClick={() => void start(data.freeChosen ? null : (data.chosen?.id ?? null))}
+            >
+              <Play /> Entrenar otra vez
+            </Button>
+          </div>
         ) : data.chosen && !data.freeChosen ? (
           <div className="mt-2">
             <p className="text-xl font-semibold tracking-tight">{data.chosen.name}</p>

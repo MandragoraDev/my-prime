@@ -15,7 +15,7 @@ export function critToast(exerciseName: string) {
   haptic("crit");
   toast({
     tone: "crit",
-    title: "¡GOLPE CRÍTICO! Nuevo PR (+20 XP STR)",
+    title: "¡GOLPE CRÍTICO! Nuevo récord (+20 XP Fuerza)",
     description: `${exerciseName}: superas tu mejor 1RM estimado.`,
   });
 }
@@ -31,6 +31,7 @@ export function SetRow({
   ghost,
   placeholderWeight,
   placeholderReps,
+  requireWeight,
   restSeconds,
   exerciseName,
 }: {
@@ -39,6 +40,8 @@ export function SetRow({
   ghost: WorkoutSet | undefined;
   placeholderWeight: number | null;
   placeholderReps: number | null;
+  /** Pide el peso si no hay ninguno escrito ni sugerido (un 0 escrito a mano sí vale). */
+  requireWeight: boolean;
   restSeconds: number;
   exerciseName: string;
 }) {
@@ -46,6 +49,7 @@ export function SetRow({
   const [weight, setWeight] = useState(done || set.weight > 0 ? formatWeight(set.weight) : "");
   const [reps, setReps] = useState(done || set.reps > 0 ? String(set.reps) : "");
   const [busy, setBusy] = useState(false);
+  const weightRef = useRef<HTMLInputElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -90,7 +94,14 @@ export function SetRow({
         haptic("tap");
         return;
       }
-      const w = parseDecimal(weight) ?? placeholderWeight ?? 0;
+      const typedWeight = parseDecimal(weight) ?? placeholderWeight;
+      if (typedWeight === null && requireWeight) {
+        toast({ tone: "error", title: "Escribe el peso de la serie" });
+        haptic("warn");
+        weightRef.current?.focus();
+        return;
+      }
+      const w = typedWeight ?? 0;
       const parsedReps = Number.parseInt(reps, 10);
       const r = Number.isFinite(parsedReps) && parsedReps > 0 ? parsedReps : (placeholderReps ?? 0);
       if (r <= 0) {
@@ -123,7 +134,7 @@ export function SetRow({
   return (
     <div
       className={cn(
-        "grid grid-cols-[2rem_minmax(0,1fr)_4.25rem_3.5rem_2.75rem_2.75rem] items-center gap-1.5 rounded-lg px-1 py-1 transition-colors",
+        "grid grid-cols-[1.75rem_minmax(2.25rem,1fr)_minmax(0,4.25rem)_minmax(0,3.5rem)_2.5rem_2.5rem] items-center gap-1.5 rounded-lg px-1 py-1 transition-colors",
         done && "bg-buff/10",
         set.is_pr && "bg-attr-str-alt/10 ring-1 ring-attr-str-alt/50",
       )}
@@ -145,6 +156,7 @@ export function SetRow({
       </span>
 
       <input
+        ref={weightRef}
         type="text"
         inputMode="decimal"
         enterKeyHint="next"
