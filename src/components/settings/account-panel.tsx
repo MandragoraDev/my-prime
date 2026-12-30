@@ -129,7 +129,7 @@ export function AccountPanel() {
 function PrivacyLink() {
   return (
     <Link href="/privacidad" className="text-xs text-hud-accent underline underline-offset-4">
-      Qué guarda Prime y quién puede verlo
+      Qué guarda Prime y cómo lo usa
     </Link>
   );
 }
