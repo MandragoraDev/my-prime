@@ -71,7 +71,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
         <p className="text-sm text-hud-muted">
           Tu personaje viste según tu clase
           {character && <span className="text-hud-text"> ({character.characterClass.name})</span>} y mejora su equipo en los
-          niveles 5 y 10.
+          niveles 5, 10 y 20.
         </p>
       </div>
       <form

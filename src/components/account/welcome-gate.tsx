@@ -86,7 +86,7 @@ function Welcome() {
             </p>
           )}
           <div className="my-auto flex flex-col items-center py-6 text-center">
-            <PixelHero classId="paladin" level={5} label="Personaje de Prime" className="h-44 w-33" />
+            <PixelHero classId="paladin" level={5} label="Personaje de Prime" className="h-[170px] w-[120px]" />
             <h1 id="welcome-title" className="mt-3 font-display text-4xl font-semibold tracking-[0.12em]">
               Prime
             </h1>

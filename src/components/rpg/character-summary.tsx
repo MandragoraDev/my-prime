@@ -61,7 +61,7 @@ export function CharacterSummary() {
             classId={characterClass.id}
             level={level.level}
             label={`Tu personaje: ${characterClass.name}, nivel ${level.level}`}
-            className="absolute bottom-0 left-1/2 h-24 w-18 -translate-x-1/2"
+            className="absolute bottom-0 left-1/2 h-[102px] w-18 -translate-x-1/2"
           />
         </div>
         <div className="min-w-0 flex-1">
