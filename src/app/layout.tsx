@@ -27,11 +27,20 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://prime.mandragoradev.com"),
   title: { default: "Prime", template: "%s · Prime" },
   description: "Personal OS: gimnasio, hábitos y progreso RPG.",
   applicationName: "Prime",
   appleWebApp: { capable: true, title: "Prime", statusBarStyle: "black-translucent" },
   icons: { apple: "/icons/casco-apple-180.png" },
+  // Vista previa al compartir el enlace. La imagen es `opengraph-image.jpg`.
+  openGraph: {
+    type: "website",
+    siteName: "Prime",
+    locale: "es",
+    title: "Prime",
+    description: "Convierte tus hábitos y entrenos en un personaje que sube de nivel.",
+  },
   formatDetection: { telephone: false },
 };
 
