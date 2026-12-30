@@ -216,12 +216,12 @@ function HabitForm({ habit, onClose }: { habit?: Habit; onClose: () => void }) {
               aria-pressed={draft.attribute === a}
               onClick={() => set("attribute", a)}
               className={cn(
-                "flex flex-col items-center gap-1 rounded-lg border py-2 text-[11px]",
+                "flex min-w-0 flex-col items-center gap-1 rounded-lg border py-2 text-[10px]",
                 draft.attribute === a ? "border-hud-accent/60 bg-hud-accent/10" : "border-hud-border text-hud-muted",
               )}
             >
               <span aria-hidden className="size-2.5 rounded-sm" style={{ backgroundColor: ATTRIBUTE_META[a].color }} />
-              <span className="font-mono font-semibold">{a}</span>
+              <span className="font-medium">{ATTRIBUTE_META[a].label}</span>
             </button>
           ))}
         </div>

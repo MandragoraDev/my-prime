@@ -51,7 +51,8 @@ Especificación completa: [docs/spec.md](docs/spec.md).
 | 4.1 | Peso corporal (pesaje de los lunes), fuerza relativa automática, totales semanales de actividad (flexiones, cuerda, correr) | ✅ |
 | 4.2 | Corregir sesiones terminadas, calculadora de discos, aviso de estancamiento, examen semanal, hazañas, máxima del día, diario estoico, memento mori, sonido de cuenco y textura de piedra | ✅ |
 | 4.3 | Fusionar hábitos repetidos, protección contra doble toque y elección «combinar / usar la cuenta» al enlazar un dispositivo con datos | ✅ |
-| 4.4 | Varias cuentas: bienvenida, contraseña olvidada, borrar cuenta, privacidad y catálogo propio por cuenta (aislamiento y sync probados con dos cuentas en un Supabase local) | ✅ (correo real pendiente de configurar) |
+| 4.4 | Varias cuentas: bienvenida, contraseña olvidada, borrar cuenta, privacidad y catálogo propio por cuenta (aislamiento y sync probados con dos cuentas en un Supabase local) | ✅ |
+| 4.5 | Pulido antes de compartir: primeros pasos guiados, peso obligatorio y sugerido entre series, ayuda del RIR, confirmación del email al registrarse y textos sin jerga técnica | ✅ |
 
 ## Stack
 

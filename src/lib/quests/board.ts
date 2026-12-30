@@ -17,12 +17,6 @@ import type { Attribute, DailySideQuest, ISODate, Rarity, SideQuest, SideQuestSl
 
 export const SLOT_ORDER: SideQuestSlot[] = ["corrective", "contextual", "wildcard"];
 
-export const SLOT_LABEL: Record<SideQuestSlot, string> = {
-  corrective: "Correctiva",
-  contextual: "Contextual",
-  wildcard: "Comodín",
-};
-
 const RECENT_DAYS = 7;
 
 type RarityWeights = Partial<Record<Rarity, number>>;
@@ -158,7 +152,7 @@ export async function rerollQuest(dailyId: UUID): Promise<SideQuest | null> {
 
   return serialize(`quests:${dsq.assigned_date}`, async () => {
     const todays = await db.daily_side_quests.where("assigned_date").equals(dsq.assigned_date).filter(alive).toArray();
-    if (rerollUsed(todays)) throw new Error("Ya usaste el reroll de hoy.");
+    if (rerollUsed(todays)) throw new Error("Ya cambiaste una misión hoy.");
 
     const catalog = await db.side_quest_catalog.filter(alive).toArray();
     const current = catalog.find((q) => q.id === dsq.quest_id);

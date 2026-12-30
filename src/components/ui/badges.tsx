@@ -3,19 +3,18 @@ import { ATTRIBUTE_META, RARITY_META } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { Attribute, Rarity } from "@/types/db";
 
-/** Etiqueta de atributo: punto de color + código (el texto nunca va en el color del dato). */
-export function AttributeBadge({ attribute, className, showLabel = false }: { attribute: Attribute; className?: string; showLabel?: boolean }) {
+/** Etiqueta de atributo: punto de color + nombre (el texto nunca va en el color del dato). */
+export function AttributeBadge({ attribute, className }: { attribute: Attribute; className?: string }) {
   const meta = ATTRIBUTE_META[attribute];
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-md border border-hud-border bg-hud-bg/60 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-hud-muted",
+        "inline-flex items-center gap-1 rounded-md border border-hud-border bg-hud-bg/60 px-1.5 py-0.5 text-[10px] font-medium text-hud-muted",
         className,
       )}
-      title={meta.label}
     >
       <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: meta.color }} />
-      {showLabel ? meta.label : attribute}
+      {meta.label}
     </span>
   );
 }

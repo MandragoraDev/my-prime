@@ -113,10 +113,10 @@ export function MainQuests() {
           >
             {data.bonusEarned ? (
               <>
-                <CheckCircle2 className="size-3.5" aria-hidden /> Bono +{XP_REWARDS.allMainQuestsBonus} WIL
+                <CheckCircle2 className="size-3.5" aria-hidden /> Bono +{XP_REWARDS.allMainQuestsBonus} XP
               </>
             ) : (
-              `Bono 100%: +${XP_REWARDS.allMainQuestsBonus} WIL`
+              `Todas: +${XP_REWARDS.allMainQuestsBonus} XP`
             )}
           </span>
         </div>

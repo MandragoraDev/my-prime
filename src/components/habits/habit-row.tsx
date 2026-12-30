@@ -39,12 +39,12 @@ export interface HabitRowData {
 export function announce(habit: Habit, result: HabitChangeResult) {
   if (result.completedNow) {
     haptic("success");
-    toast({ tone: "xp", title: `${habit.name} completado`, description: `+${result.xpDelta} XP ${habit.attribute}` });
+    toast({ tone: "xp", title: `${habit.name} completado`, description: `+${result.xpDelta} XP ${ATTRIBUTE_META[habit.attribute].label}` });
   } else {
     haptic("tap");
   }
   if (result.bonusXp) {
-    toast({ tone: "xp", title: "¡Todas las Main Quests del día!", description: `Bono +${result.bonusXp} XP WIL` });
+    toast({ tone: "xp", title: "¡Todas las Main Quests del día!", description: `Bono +${result.bonusXp} XP ${ATTRIBUTE_META.WIL.label}` });
   }
 }
 

@@ -7,11 +7,11 @@ import { useEffect } from "react";
 import { AttributeBadge, Eyebrow, RarityBadge } from "@/components/ui/badges";
 import { toast } from "@/components/ui/toast";
 import { useToday } from "@/hooks/use-clock";
-import { QUEST_CONTEXT_LABEL, RARITY_META } from "@/lib/constants";
+import { ATTRIBUTE_META, QUEST_CONTEXT_LABEL, RARITY_META } from "@/lib/constants";
 import { db } from "@/lib/db/dexie";
 import { alive } from "@/lib/db/repo";
 import { haptic } from "@/lib/feedback";
-import { SLOT_LABEL, ensureDailyQuests, rerollQuest, rerollUsed, toggleQuest, visibleQuests } from "@/lib/quests/board";
+import { ensureDailyQuests, rerollQuest, rerollUsed, toggleQuest, visibleQuests } from "@/lib/quests/board";
 import { cn } from "@/lib/utils";
 import type { DailySideQuest, SideQuest } from "@/types/db";
 
@@ -40,7 +40,7 @@ export function SideQuestBoard() {
       const delta = await toggleQuest(daily.id);
       if (delta > 0) {
         haptic("success");
-        toast({ tone: "xp", title: `Misión cumplida: ${quest.title}`, description: `+${delta} XP ${quest.attribute}` });
+        toast({ tone: "xp", title: `Misión cumplida: ${quest.title}`, description: `+${delta} XP ${ATTRIBUTE_META[quest.attribute].label}` });
       } else {
         haptic("tap");
       }
@@ -72,11 +72,11 @@ export function SideQuestBoard() {
         {data && (
           <span
             className={cn(
-              "flex items-center gap-1 rounded-md border px-2 py-1 text-[11px]",
+              "flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] whitespace-nowrap",
               data.rerollUsed ? "border-hud-border text-hud-dim" : "border-hud-accent/40 text-hud-accent",
             )}
           >
-            <Dices className="size-3.5" aria-hidden /> {data.rerollUsed ? "Reroll usado" : "1 reroll disponible"}
+            <Dices className="size-3.5" aria-hidden /> {data.rerollUsed ? "Cambio usado" : "Puedes cambiar 1"}
           </span>
         )}
       </div>
@@ -112,7 +112,7 @@ export function SideQuestBoard() {
                         <RarityBadge rarity={quest.rarity} />
                         <AttributeBadge attribute={quest.attribute} />
                         <span className="text-[10px] text-hud-dim">
-                          {SLOT_LABEL[daily.slot]} · {QUEST_CONTEXT_LABEL[quest.context]}
+                          {QUEST_CONTEXT_LABEL[quest.context]}
                         </span>
                       </div>
                       <p className={cn("mt-1.5 font-semibold", daily.completed && "text-hud-muted line-through decoration-hud-dim/60")}>
@@ -140,7 +140,7 @@ export function SideQuestBoard() {
                           onClick={() => void reroll(daily)}
                           className="grid size-10 place-items-center rounded-lg text-hud-dim hover:bg-hud-raised hover:text-hud-accent"
                           aria-label={`Cambiar ${quest.title} por otra misión ${RARITY_META[quest.rarity].label.toLowerCase()}`}
-                          title="Reroll (1 al día)"
+                          title="Cambiar esta misión (1 al día)"
                         >
                           <Dices className="size-4" />
                         </button>

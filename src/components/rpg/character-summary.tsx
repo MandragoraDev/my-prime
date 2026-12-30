@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { EffectRow } from "@/components/rpg/effects";
 import { ProgressBar } from "@/components/ui/progress-bar";
-import { useCharacter } from "@/hooks/use-character";
+import { useCharacter, useProfile } from "@/hooks/use-character";
 import { THEME } from "@/lib/constants";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -36,12 +36,13 @@ export function LevelBadge({ level, size = "md", rested = false }: { level: numb
   );
 }
 
-/** Cabecera compacta del personaje para "Hoy": nivel, clase, XP y buffs. */
+/** Cabecera compacta del personaje para "Hoy": nivel, nombre, clase, XP y buffs. */
 export function CharacterSummary() {
   const character = useCharacter();
+  const profile = useProfile();
 
-  if (!character) {
-    return <div className="h-[84px] animate-pulse rounded-xl border border-hud-border bg-hud-panel" />;
+  if (!character || !profile) {
+    return <div className="h-[102px] animate-pulse rounded-xl border border-hud-border bg-hud-panel" />;
   }
 
   const { level, characterClass, effects, rested } = character;
@@ -51,11 +52,9 @@ export function CharacterSummary() {
       <Link href="/personaje" className="flex items-center gap-3 rounded-lg">
         <LevelBadge level={level.level} rested={rested} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-baseline justify-between gap-2">
-            <p className="truncate text-sm font-semibold">
-              {characterClass.name}
-              <span className="font-normal text-hud-dim"> · {characterClass.role}</span>
-            </p>
+          <p className="truncate text-sm font-semibold">{profile.username}</p>
+          <div className="mt-0.5 flex items-baseline justify-between gap-2">
+            <p className="truncate text-xs text-hud-dim">{characterClass.name}</p>
             <span className="shrink-0 font-mono text-[11px] tabular-nums text-hud-muted">
               {formatNumber(level.current)} / {formatNumber(level.next)} XP
             </span>
