@@ -8,6 +8,9 @@ const SUPABASE_KEY =
 /** Sin variables de entorno la app funciona en modo solo-local (IndexedDB). */
 export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_KEY);
 
+/** Clave de localStorage donde vive la sesión. */
+export const AUTH_STORAGE_KEY = "prime-auth";
+
 let client: SupabaseClient | null = null;
 
 /**
@@ -20,7 +23,24 @@ let client: SupabaseClient | null = null;
 export function getSupabase(): SupabaseClient | null {
   if (!SUPABASE_URL || !SUPABASE_KEY) return null;
   client ??= createClient(SUPABASE_URL, SUPABASE_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, storageKey: "prime-auth" },
+    auth: { persistSession: true, autoRefreshToken: true, storageKey: AUTH_STORAGE_KEY },
   });
   return client;
+}
+
+/**
+ * Cliente aparte, con la sesión solo en memoria. Para cambiar la contraseña o
+ * borrar la cuenta sin tocar la sesión de la app ni disparar la sincronización
+ * (el enlace del correo puede abrirse en un navegador que no es la PWA).
+ */
+export function createTemporaryClient(): SupabaseClient | null {
+  if (!SUPABASE_URL || !SUPABASE_KEY) return null;
+  return createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      storageKey: `${AUTH_STORAGE_KEY}-temporary`,
+    },
+  });
 }

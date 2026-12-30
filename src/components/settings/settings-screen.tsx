@@ -15,10 +15,9 @@ import { Panel } from "@/components/ui/panel";
 import { toast } from "@/components/ui/toast";
 import { useCharacter, useProfile } from "@/hooks/use-character";
 import { db } from "@/lib/db/dexie";
+import { exportLocalData } from "@/lib/db/export";
 import { updateRow } from "@/lib/db/repo";
 import { isStandalone, promptInstall, useCanInstall } from "@/lib/pwa/install";
-import { SYNC_TABLES } from "@/lib/sync/engine";
-import { toLocalISODate } from "@/lib/utils";
 import type { Profile } from "@/types/db";
 
 export function SettingsScreen() {
@@ -150,19 +149,6 @@ function DataPanel() {
     xp: await db.xp_ledger.filter((x) => !x.deleted_at).count(),
   }));
 
-  const exportJson = async () => {
-    const tables: Record<string, unknown[]> = {};
-    for (const table of SYNC_TABLES) tables[table] = await db.table(table).toArray();
-    const payload = { app: "prime", format: 1, exported_at: new Date().toISOString(), tables };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `prime-${toLocalISODate()}.json`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-
   return (
     <Panel>
       <Eyebrow>Datos</Eyebrow>
@@ -172,7 +158,7 @@ function DataPanel() {
           : "Contando…"}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button size="sm" variant="secondary" onClick={() => void exportJson()}>
+        <Button size="sm" variant="secondary" onClick={() => void exportLocalData()}>
           <Download /> Exportar copia (JSON)
         </Button>
         <Button size="sm" variant="ghost" className="text-debuff" onClick={() => void wipe()}>

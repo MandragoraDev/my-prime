@@ -2,16 +2,17 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 import { Cloud, Combine, CloudDownload, LogOut, RefreshCw, Trash2 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useState } from "react";
+import { AuthForm } from "@/components/account/auth-form";
 import { Eyebrow } from "@/components/ui/badges";
 import { Button } from "@/components/ui/button";
 import { confirmAction } from "@/components/ui/confirm";
-import { Field, Input, Segmented } from "@/components/ui/form";
 import { Panel } from "@/components/ui/panel";
 import { toast } from "@/components/ui/toast";
 import { useNow } from "@/hooks/use-clock";
 import { db } from "@/lib/db/dexie";
-import { signIn, signOut, signUp } from "@/lib/sync/auth";
+import { signOut } from "@/lib/sync/auth";
 import { approveMerge, requestSync, resetLocalDatabase } from "@/lib/sync/engine";
 import { useSyncState, type SyncPhase } from "@/lib/sync/status";
 import { cn } from "@/lib/utils";
@@ -60,7 +61,14 @@ export function AccountPanel() {
           </p>
         </div>
       ) : sync.phase === "signed_out" || !sync.userId ? (
-        <AuthForm />
+        <div className="mt-2 space-y-3">
+          <p className="text-sm text-hud-muted">
+            Inicia sesión para guardar una copia en la nube y usar Prime en varios dispositivos. Lo que ya registraste se
+            sube automáticamente.
+          </p>
+          <AuthForm />
+          <PrivacyLink />
+        </div>
       ) : (
         <div className="mt-2 space-y-3">
           <div className="flex items-center gap-3">
@@ -106,9 +114,23 @@ export function AccountPanel() {
               </Button>
             )}
           </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hud-border pt-3">
+            <PrivacyLink />
+            <Link href="/borrar-cuenta" className="text-xs text-debuff underline underline-offset-4">
+              Borrar mi cuenta
+            </Link>
+          </div>
         </div>
       )}
     </Panel>
+  );
+}
+
+function PrivacyLink() {
+  return (
+    <Link href="/privacidad" className="text-xs text-hud-accent underline underline-offset-4">
+      Qué guarda Prime y quién puede verlo
+    </Link>
   );
 }
 
@@ -185,97 +207,4 @@ export async function wipe() {
     tone: "danger",
   });
   if (ok) await resetLocalDatabase();
-}
-
-type Mode = "signin" | "signup";
-
-function AuthForm() {
-  const [mode, setMode] = useState<Mode>("signin");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      if (mode === "signin") {
-        await signIn(email, password);
-        toast({ tone: "success", title: "Sesión iniciada", description: "Sincronizando tus datos…" });
-      } else {
-        const needsConfirmation = await signUp(email, password);
-        if (needsConfirmation) {
-          setNotice("Te enviamos un email de confirmación. Ábrelo y después inicia sesión aquí.");
-          setMode("signin");
-        } else {
-          toast({ tone: "success", title: "Cuenta creada", description: "Sincronizando tus datos…" });
-        }
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo completar la operación.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form onSubmit={(e) => void submit(e)} className="mt-2 space-y-3">
-      <p className="text-sm text-hud-muted">
-        Inicia sesión para guardar una copia en la nube y usar Prime en varios dispositivos. Lo que ya registraste se sube
-        automáticamente.
-      </p>
-      <Segmented<Mode>
-        label="Modo"
-        value={mode}
-        onChange={setMode}
-        options={[
-          { value: "signin", label: "Entrar" },
-          { value: "signup", label: "Crear cuenta" },
-        ]}
-      />
-      <Field label="Email">
-        {(id) => (
-          <Input
-            id={id}
-            type="email"
-            autoComplete="email"
-            inputMode="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        )}
-      </Field>
-      <Field label="Contraseña" hint={mode === "signup" ? "Mínimo 6 caracteres." : undefined}>
-        {(id) => (
-          <Input
-            id={id}
-            type="password"
-            autoComplete={mode === "signin" ? "current-password" : "new-password"}
-            required
-            minLength={6}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        )}
-      </Field>
-      {error && (
-        <p role="alert" className="text-xs text-debuff">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="text-xs text-buff">
-          {notice}
-        </p>
-      )}
-      <Button type="submit" variant="primary" className="w-full" disabled={busy}>
-        {busy ? "Un momento…" : mode === "signin" ? "Entrar" : "Crear cuenta"}
-      </Button>
-    </form>
-  );
 }

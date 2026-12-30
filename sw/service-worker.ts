@@ -33,6 +33,9 @@ const ROUTES = [
   "/personaje",
   "/progreso",
   "/ajustes",
+  "/recuperar",
+  "/borrar-cuenta",
+  "/privacidad",
 ];
 const EXTRA_ASSETS = [
   "/manifest.webmanifest",
